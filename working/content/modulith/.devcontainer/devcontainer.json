@@ -15,10 +15,11 @@
         "ms-dotnettools.csdevkit",
         "ms-ossdata.vscode-pgsql",
         "editorconfig.editorconfig"
-      ]
-    },
-    "settings": {
-      "editor.formatOnSave": true
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "files.eol": "\n"
+      }
     }
   },
 

@@ -14,7 +14,6 @@
 *.cs     text diff=csharp
 *.cshtml text diff=html
 *.csx    text diff=csharp
-*.sln    text eol=crlf
 
 # Content below from: https://github.com/gitattributes/gitattributes/blob/master/Common.gitattributes
 
@@ -67,7 +66,7 @@
 *.ksh      text eol=lf
 *.sh       text eol=lf
 *.zsh      text eol=lf
-# Likewise, force cmd and batch scripts to always use crlf
+# CRLF exception: cmd.exe mis-parses labels and GOTO in LF batch files.
 *.bat      text eol=crlf
 *.cmd      text eol=crlf
 

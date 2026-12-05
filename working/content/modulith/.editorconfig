@@ -10,6 +10,10 @@ trim_trailing_whitespace = true
 [*.md]
 trim_trailing_whitespace = false
 
+# RFC 4180 requires CRLF in CSV files; .gitattributes checks them out the same way.
+[*.csv]
+end_of_line = crlf
+
 # Xml files
 [*.xml]
 indent_size = 2

@@ -1,3 +1,18 @@
 # Check text files out with LF on every OS. .editorconfig requires LF and IDE0055 fails the build
 # on CRLF, which Git for Windows (core.autocrlf=true) would otherwise produce.
 * text=auto eol=lf
+
+# Never convert binaries, rather than relying on text=auto detecting them.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+
+# CRLF exceptions: RFC 4180 requires CRLF in .csv, and cmd.exe mis-parses labels and GOTO in
+# LF batch files.
+*.csv   text eol=crlf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
