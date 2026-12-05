@@ -11,6 +11,8 @@
 *.woff  binary
 *.woff2 binary
 
-# The one CRLF exception: cmd.exe mis-parses labels and GOTO in LF batch files.
+# CRLF exceptions: RFC 4180 requires CRLF in .csv, and cmd.exe mis-parses labels and GOTO in
+# LF batch files.
+*.csv   text eol=crlf
 *.bat   text eol=crlf
 *.cmd   text eol=crlf

@@ -35,7 +35,8 @@
 *.adoc     text
 *.textile  text
 *.mustache text
-*.csv      text
+# Per RFC 4180, .csv should be CRLF
+*.csv      text eol=crlf
 *.tab      text
 *.tsv      text
 *.txt      text
@@ -65,7 +66,7 @@
 *.ksh      text eol=lf
 *.sh       text eol=lf
 *.zsh      text eol=lf
-# The one CRLF exception: cmd.exe mis-parses labels and GOTO in LF batch files.
+# CRLF exception: cmd.exe mis-parses labels and GOTO in LF batch files.
 *.bat      text eol=crlf
 *.cmd      text eol=crlf
 
