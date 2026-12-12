@@ -88,10 +88,6 @@ This creates `src/Features/Shipping/` with `Contracts`, `Domain`, `Application`,
 and `Web` projects, the matching test projects under `test/Features/Shipping/`, and registers all
 of them in the `.slnx`.
 
-If the output ends in `Post action failed` with "Solution folder 'src' already contains a project",
-the .NET 11 SDK tripped over the already-registered `SharedKernel` references. The files were
-created; register them without following references:
-
 ```bash
 dotnet sln add src/Features/Shipping/*/*.csproj test/Features/Shipping/*/*.csproj --include-references false
 ```
