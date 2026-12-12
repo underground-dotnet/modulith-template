@@ -28,6 +28,8 @@ rules, so a failure there names the rule you broke.
 - Business rules live in `Domain`, as low as they can go: the entity first. A handler loads, the
   domain decides. `.claude/rules/feature-code.md` has the placement table and loads when you work in
   `src/Features/`.
+- Before writing or changing a `.razor` file, load the `dotnet-blazor` skills; `.claude/rules/blazor.md`
+  says which, and adds this project's Blazor specifics.
 - Register services in the owning layer's `Configuration.cs`, not in `Program.cs` or another feature.
 
 ## Tripwires
