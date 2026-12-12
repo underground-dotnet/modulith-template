@@ -21,5 +21,7 @@ race at the save anyway.
 - Ties the template to Postgres; another provider needs its own row-version mapping in
   `ApplySharedModel()`.
 - Saving an unchanged value sends no statement, so it succeeds whatever version it carries.
-- Ardalis' `UpdateAsync`/`DeleteAsync` save at once, so `ExpectVersion` must be called before them.
+- ~~Ardalis' `UpdateAsync`/`DeleteAsync` save at once, so `ExpectVersion` must be called before them.~~
+  Superseded by ADR 0007: repositories no longer save, and the unit of work, not `FeatureRepository`,
+  maps the conflict, so `ExpectVersion` may be called any time before the save.
 - Removing an item checks only that item: children someone else just added under it go with it.

@@ -29,6 +29,26 @@ A request to carry out one business operation, named in the business's own words
 aggregate. Sized by intent, not by field: neither one per field nor one that replaces a whole record.
 _Avoid_: Update, Set, Save, Edit (as generic verbs)
 
+**Query**:
+A request to read, answered in the shape its reader needs rather than as an Aggregate. Changes
+nothing, and never hands out an Aggregate for a Command to change.
+_Avoid_: Get, Read, Lookup (as generic verbs)
+
+**Aggregate**:
+A cluster of domain objects changed together as one unit, whose rules hold after every Command.
+Other Aggregates refer to it only by its root's identity.
+_Avoid_: Entity graph, model, document
+
+**Aggregate Root**:
+The one entity of an Aggregate that outside code may hold, and the carrier of its identity. Every
+change to the Aggregate goes through it; it is what a Repository finds, adds and removes.
+_Avoid_: Entity, root entity, main entity
+
+**Repository**:
+The collection-like home of one kind of Aggregate Root, from which a Command takes an Aggregate to
+change. Serves Commands only; a Query never goes through one.
+_Avoid_: DAO, data service, store
+
 **Form Model**:
 The shape of what a user types into a form to send one Command, checked as they type. It copies the
 entity's rules for feedback only; the entity stays the guarantee. Shared by Commands only when the

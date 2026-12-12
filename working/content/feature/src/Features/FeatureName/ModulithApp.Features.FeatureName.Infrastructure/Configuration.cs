@@ -2,9 +2,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using ModulithApp.Features.FeatureName.Application;
+using ModulithApp.Features.FeatureName.Application.Queries;
 using ModulithApp.Features.FeatureName.Domain;
 using ModulithApp.Features.FeatureName.Infrastructure.Data;
 using ModulithApp.Features.FeatureName.Infrastructure.Events;
+using ModulithApp.Features.FeatureName.Infrastructure.Queries;
 using ModulithApp.SharedKernel.Infrastructure;
 
 namespace ModulithApp.Features.FeatureName.Infrastructure;
@@ -15,8 +17,11 @@ public static class Configuration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<FeatureNameContext>(configuration, schema: "featureschema");
-        services.AddScoped(typeof(IFeatureNameRepository<>), typeof(FeatureNameRepository<>));
         services.AddScoped<IFeatureNameUnitOfWork, FeatureNameUnitOfWork>();
+        services.AddScoped<IFeatureNameQueries, FeatureNameQueries>();
+
+        // Each aggregate root's repository is registered here too, beside the context:
+        // services.AddScoped<I<Aggregate>Repository, <Aggregate>Repository>();
         services.AddScoped<IFeatureNameIntegrationEventPublisher, FeatureNameIntegrationEventPublisher>();
 
         // Publishing an event: a body-less IntegrationEventOutboxHandler<T> under OutboxHandlers/.

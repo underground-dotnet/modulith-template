@@ -5,10 +5,8 @@
        depend on without coupling to anything.
 
        Mediator.Abstractions is here because IDomainEvent is an INotification — that is what lets
-       the dispatcher publish a raised event without a wrapper type. It is a contracts-only package,
-       and Domain already depends on Ardalis.Specification for IRepository. -->
+       the dispatcher publish a raised event without a wrapper type. It is a contracts-only package. -->
   <ItemGroup>
-    <PackageReference Include="Ardalis.Specification" />
     <PackageReference Include="Mediator.Abstractions" />
   </ItemGroup>
 

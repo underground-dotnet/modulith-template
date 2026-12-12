@@ -8,14 +8,16 @@ using ModulithTemplate.Features.Orders.Domain.Entities;
 namespace ModulithTemplate.Features.Orders.Application.Commands.AddSomeEntity;
 
 /// <summary>Handles <see cref="AddSomeEntityCommand"/>.</summary>
-/// <param name="repository">The Orders feature's repository.</param>
-public sealed class AddSomeEntityCommandHandler(IOrdersRepository<SomeEntity> repository)
+/// <param name="repository">Stages the new entity.</param>
+/// <param name="unitOfWork">Saves it.</param>
+public sealed class AddSomeEntityCommandHandler(ISomeEntityRepository repository, IOrdersUnitOfWork unitOfWork)
     : ICommandHandler<AddSomeEntityCommand, Result>
 {
     /// <inheritdoc />
     public async ValueTask<Result> Handle(AddSomeEntityCommand command, CancellationToken cancellationToken)
     {
-        await repository.AddAsync(SomeEntity.Create(command.Name, command.Amount), cancellationToken);
+        repository.Add(SomeEntity.Create(command.Name, command.Amount));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Ok();
     }
 }

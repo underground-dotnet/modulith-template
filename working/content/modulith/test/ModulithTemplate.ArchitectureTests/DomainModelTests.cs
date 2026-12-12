@@ -14,7 +14,7 @@ namespace ModulithTemplate.ArchitectureTests;
 /// </summary>
 /// <remarks>
 /// An entity is a class in a feature's <c>Domain.Entities</c> namespace, or one deriving
-/// <see cref="AggregateRoot"/>; a value object is a type in <c>Domain.ValueObjects</c>. Matching
+/// <see cref="AggregateRoot{TId}"/>; a value object is a type in <c>Domain.ValueObjects</c>. Matching
 /// nothing passes: a freshly scaffolded feature has no entities yet.
 /// </remarks>
 public class DomainModelTests
@@ -119,8 +119,8 @@ public class DomainModelTests
     }
 
     /// <remarks>
-    /// A child may point back at the root that holds it — that is one aggregate. Only roots deriving
-    /// <see cref="AggregateRoot"/> are recognised, since deriving it is opt-in.
+    /// A child may point back at the root that holds it — that is one aggregate. A root is recognised
+    /// by deriving <see cref="AggregateRoot{TId}"/>, which every root does.
     /// </remarks>
     [Fact]
     public void Entities_reference_other_aggregates_only_by_id()

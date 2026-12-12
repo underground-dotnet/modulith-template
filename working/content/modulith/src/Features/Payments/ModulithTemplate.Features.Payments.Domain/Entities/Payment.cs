@@ -1,13 +1,13 @@
+using ModulithTemplate.SharedKernel.Domain.Entities;
+
 namespace ModulithTemplate.Features.Payments.Domain.Entities;
 
 /// <summary>
 /// A payment recorded against an order. The order is referenced by id only — Payments owns no part
 /// of the Orders model, and the two features share no types.
 /// </summary>
-public sealed class Payment
+public sealed class Payment : AggregateRoot<Guid>
 {
-    public Guid Id { get; private set; }
-
     /// <summary>The order this payment settles, as published by the Orders feature.</summary>
     public Guid OrderId { get; private set; }
 
