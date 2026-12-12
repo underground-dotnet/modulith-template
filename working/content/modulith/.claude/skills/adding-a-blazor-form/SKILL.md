@@ -28,7 +28,7 @@ interactivity is global here.
 
 ## The form model
 
-A `public sealed class` marked `[ValidatableType]`, with settable properties and DataAnnotations. The
+A `public sealed class` marked `[ValidatableType]` (`using Microsoft.Extensions.Validation;`), with settable properties and DataAnnotations. The
 feature's `<Name>Module.cs` already calls `AddValidation()`; it must stay there, because the
 validation source generator only emits metadata for the assembly that calls it.
 

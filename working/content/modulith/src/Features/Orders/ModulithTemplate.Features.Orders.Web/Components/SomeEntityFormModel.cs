@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using Microsoft.Extensions.Validation;
+
 using ModulithTemplate.Features.Orders.Application.Commands.AddSomeEntity;
 
 namespace ModulithTemplate.Features.Orders.Web.Components;
