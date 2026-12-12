@@ -1,6 +1,7 @@
 using EntityFramework.Exceptions.PostgreSQL;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -47,6 +48,8 @@ public static class ModuleDbContextExtensions
                 pg => pg.MigrationsHistoryTable("__EFMigrationsHistory", schema))
             .UseSnakeCaseNamingConvention()
             .UseExceptionProcessor()
+            // Two collections in one query multiply their rows: say AsSplitQuery() or AsSingleQuery().
+            .ConfigureWarnings(warnings => warnings.Throw(RelationalEventId.MultipleCollectionIncludeWarning))
             .AddInterceptors(
                 sp.GetRequiredService<DomainEventDispatchInterceptor<TContext>>(),
                 // Constructed per context rather than resolved: it records what one transaction

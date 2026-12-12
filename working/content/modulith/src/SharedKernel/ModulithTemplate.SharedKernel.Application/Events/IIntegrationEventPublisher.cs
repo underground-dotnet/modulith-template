@@ -6,7 +6,7 @@ namespace ModulithTemplate.SharedKernel.Application.Events;
 /// <remarks>
 /// A feature injects its own <c>I&lt;Name&gt;IntegrationEventPublisher</c> marker rather than this,
 /// which is what binds the registration to that feature's <c>DbContext</c> — the same reason
-/// <c>I&lt;Name&gt;Repository&lt;T&gt;</c> exists.
+/// <c>I&lt;Name&gt;UnitOfWork</c> exists.
 /// </remarks>
 public interface IIntegrationEventPublisher
 {

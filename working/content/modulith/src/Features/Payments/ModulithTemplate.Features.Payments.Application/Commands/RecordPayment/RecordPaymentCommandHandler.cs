@@ -12,14 +12,16 @@ namespace ModulithTemplate.Features.Payments.Application.Commands.RecordPayment;
 /// No "already recorded?" check: the inbox applies each event to this feature exactly once, and its
 /// transaction commits this write together with the row's completion.
 /// </remarks>
-/// <param name="repository">The Payments feature's repository.</param>
-public sealed class RecordPaymentCommandHandler(IPaymentsRepository<Payment> repository)
+/// <param name="repository">Stages the new payment.</param>
+/// <param name="unitOfWork">Saves it.</param>
+public sealed class RecordPaymentCommandHandler(IPaymentRepository repository, IPaymentsUnitOfWork unitOfWork)
     : ICommandHandler<RecordPaymentCommand, Result>
 {
     /// <inheritdoc />
     public async ValueTask<Result> Handle(RecordPaymentCommand command, CancellationToken cancellationToken)
     {
-        await repository.AddAsync(Payment.Record(command.OrderId, command.Amount), cancellationToken);
+        repository.Add(Payment.Record(command.OrderId, command.Amount));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Ok();
     }
 }

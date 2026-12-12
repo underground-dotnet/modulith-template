@@ -1,6 +1,6 @@
 ---
 name: adding-a-command-or-query
-description: Add a CQRS command or query to an existing feature — sizing it to one business operation, then the message, its handler, its validator and the DTO it returns. Use when adding a write operation or a read to a feature, when choosing between per-field commands and one update-everything command, wiring a Blazor page or endpoint to the application layer, deciding where a FluentValidation validator belongs, mapping an entity to a DTO with Mapperly, or refusing changes made from a stale copy (optimistic concurrency, row version).
+description: Add a CQRS command or query to an existing feature — sizing it to one business operation, then the message, its handler, its validator and the DTO it returns. Use when adding a write operation or a read to a feature, when adding a repository or a method on the feature's queries interface, loading an aggregate with its children, writing raw SQL, when choosing between per-field commands and one update-everything command, wiring a Blazor page or endpoint to the application layer, deciding where a FluentValidation validator belongs, mapping an entity to a DTO with Mapperly, or refusing changes made from a stale copy (optimistic concurrency, row version).
 ---
 
 # Adding a command or query
@@ -54,9 +54,33 @@ The validator lives **in the message's own folder**, not a `Validators/` directo
 
 ## The handler
 
-Orchestrates and nothing more. It acts as the ApplicationService in a DDD architecture: load entities via the repository, call entity methods or a domain
-service, persist, map to a DTO. The loading is the handler's alone: a domain service is handed the loaded entities, never ids. **No `try`/`catch`** — unhandled exceptions become a failed
-`Result` centrally, and a `BusinessException` becomes a `BusinessError` the user sees (below).
+Orchestrates and nothing more. It acts as the ApplicationService in a DDD architecture. A
+**command** handler loads aggregates through their repository, calls entity methods or a domain
+service, and saves through the feature's unit of work. A **query** handler reads through the
+feature's `I<Feature>Queries` and returns what it gets. The loading is the handler's alone: a domain
+service is handed the loaded entities, never ids. **No `try`/`catch`** — unhandled exceptions become
+a failed `Result` centrally, and a `BusinessException` becomes a `BusinessError` the user sees (below).
+
+```csharp
+public sealed class ConfirmOrderCommandHandler(IOrderRepository orders, IOrdersUnitOfWork unitOfWork)
+    : ICommandHandler<ConfirmOrderCommand, Result>
+{
+    public async ValueTask<Result> Handle(ConfirmOrderCommand command, CancellationToken cancellationToken)
+    {
+        var order = await orders.FindByIdAsync(command.OrderId, cancellationToken);
+        if (order is null)
+        {
+            return Result.Fail(new NotFoundError(nameof(Order), command.OrderId));
+        }
+
+        order.Confirm();
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Ok();
+    }
+}
+```
+
+A missing aggregate is a `NotFoundError` (`SharedKernel.Application/Errors/`), returned, not thrown.
 
 A handler that decides whether something is *valid*, rather than reacting to the domain's answer,
 has taken work that belongs in the entity. It is `public` and returns `Result` / `Result<T>` (see
@@ -75,8 +99,8 @@ internal static partial class SomeEntityMapper
     public static partial SomeEntityDto ToDto(this SomeEntity entity);
 }
 
-// In the handler, after loading the entity through a spec
-return Result.Ok(entity.ToDto());
+// In a command handler that returns what it changed
+return Result.Ok(order.ToDto());
 ```
 
 - **Mappers read entities; they never build them.** A command reaches its entity through a factory
@@ -92,9 +116,70 @@ return Result.Ok(entity.ToDto());
     mapper, which Mapperly uses wherever its parameter and return types match;
   - name each DTO property for its reader and rename with `[MapProperty]`, rather than naming it to
     trigger Mapperly's flattening (`AmountValue`).
-- **Map in memory:** load with a spec, then `ToDto()`. A list too large to load whole uses an Ardalis
-  `Specification<T, TResult>` with `Select(...)` instead.
+- **Mappers serve commands.** A query reads its DTO straight from `I<Feature>Queries`, projected in
+  the database (below), and never loads an entity to map it.
 - A published `Contracts.Api` DTO is mapped the same way, by another method on the same mapper.
+
+## The repository: loading an aggregate for a command
+
+One interface per aggregate root, in `Domain`, deriving `IRepository<TAggregate, TId>`; its
+implementation is `internal sealed` in `Infrastructure/Data/`, deriving `FeatureRepository`, and
+registered in `Configure<Feature>Infrastructure`. The base gives `FindByIdAsync`, `FindByIdsAsync`,
+`Add`, `Remove` and `ExpectVersion`. Add a method only for a lookup a command needs beyond the id,
+named for the domain question it answers:
+
+```csharp
+// Domain/IOrderRepository.cs
+public interface IOrderRepository : IRepository<Order, Guid>
+{
+    Task<bool> IsOrderNumberTakenAsync(string orderNumber, CancellationToken cancellationToken);
+}
+
+// Infrastructure/Data/OrderRepository.cs
+internal sealed class OrderRepository(OrdersContext dbContext)
+    : FeatureRepository<OrdersContext, Order, Guid>(dbContext), IOrderRepository
+{
+    public Task<bool> IsOrderNumberTakenAsync(string orderNumber, CancellationToken cancellationToken) =>
+        Aggregates.AnyAsync(order => order.Number == orderNumber, cancellationToken);
+
+    // Every find loads these, so entity methods never see a child collection that was not loaded.
+    protected override IQueryable<Order> IncludeChildren(IQueryable<Order> aggregates) =>
+        aggregates.Include(order => order.Lines).Include(order => order.Payments).AsSplitQuery();
+}
+```
+
+- **Load the whole aggregate**, every child its entity methods read. Never add a method that loads
+  part of one: an unloaded collection looks empty, and an invariant checked over it passes wrongly.
+- **Two or more collections need `AsSplitQuery()` or `AsSingleQuery()`**: without one the feature's
+  context throws, because one query multiplying both collections' rows is rarely what you want.
+  Split is the usual choice; single keeps one consistent snapshot without a transaction.
+- **When loading whole is too slow, the aggregate is too big.** A collection that grows without
+  bound (an order's history, a customer's orders) is a separate aggregate referencing this one by id.
+  `AutoInclude()` in the entity configuration is fine for small, fixed children such as an address.
+- **No database call inside a loop.** Several aggregates of one kind load with one `FindByIdsAsync`.
+- **`Add` and `Remove` only stage.** The handler saves once, at the end, through the feature's
+  `I<Feature>UnitOfWork.SaveChangesAsync`, which writes every change and its events atomically.
+
+## The queries interface: reading for display
+
+Reads go through the feature's one `I<Feature>Queries` in `Application/Queries/`, implemented
+`internal sealed` in `Infrastructure/Queries/`. Each method returns a DTO, a list of them or a
+primitive — never an entity — and is named for what it answers (`FindOrderSummaryAsync`,
+`ListOpenOrdersAsync`). Query handlers and the module API use it; command handlers never do.
+
+```csharp
+public Task<List<OrderSummaryDto>> ListOpenOrdersAsync(CancellationToken cancellationToken) =>
+    dbContext.Set<Order>().AsNoTracking()
+        .Where(order => order.Status == OrderStatus.Open)
+        .Select(order => new OrderSummaryDto(order.Id, order.Number, order.Lines.Sum(line => line.Total)))
+        .ToListAsync(cancellationToken);
+```
+
+- **Project with `Select`, never `Include`**, so only the columns shown are read.
+- **Raw SQL is fine here** for what LINQ cannot say (window functions, `jsonb` operators, full-text
+  search): `dbContext.Database.SqlQuery<OrderRankDto>($"SELECT ... WHERE id = {id}")`. The
+  interpolation becomes parameters; never build SQL by concatenating strings.
+- Split the interface by topic (`IOrderReportsQueries`) only once it grows unwieldy.
 
 ## The validator
 
@@ -135,8 +220,8 @@ public static class OrdersErrorCodes
     public const string NameAlreadyTaken = "Orders:NameAlreadyTaken";
 }
 
-// In the handler, before creating the entity
-if (await repository.AnyAsync(new SomeEntityByNameSpec(command.Name), cancellationToken))
+// In the handler, before creating the entity: a repository method, as it answers a command's question
+if (await repository.IsNameTakenAsync(command.Name, cancellationToken))
 {
     throw new BusinessException(OrdersErrorCodes.NameAlreadyTaken, $"The name '{command.Name}' is already taken.")
         .WithParameter("Name", command.Name);
@@ -169,14 +254,19 @@ is the way:
   handler hands it to the repository, and the save refuses it if the row has moved on:
 
   ```csharp
-  var order = await repository.FirstOrDefaultAsync(new OrderByIdSpec(command.OrderId), cancellationToken);
+  var order = await repository.FindByIdAsync(command.OrderId, cancellationToken);
+  if (order is null)
+  {
+      return Result.Fail(new NotFoundError(nameof(Order), command.OrderId));
+  }
+
   repository.ExpectVersion(order, command.Version);
   order.ChangeShippingAddress(command.Address);
-  await repository.SaveChangesAsync(cancellationToken);
+  await unitOfWork.SaveChangesAsync(cancellationToken);
   ```
 
-  Call `ExpectVersion` **immediately** after loading the entity or **before** any repository method that saves by itself (`UpdateAsync`,
-  `DeleteAsync`); set after it, the expectation checks nothing.
+  Call `ExpectVersion` any time before the save; removing works the same way, with
+  `repository.Remove(order)` in place of the change.
 - **Adding carries no version** — an insert overwrites nothing.
 - **The DTO carries `Version`**, and a change returns the item with its new one, for the caller's
   next change to it.
@@ -192,7 +282,7 @@ If you cannot tell which the operation needs, ask the user before choosing.
 
 ## Calling it from Blazor
 
-Send it with `IScopedMediator`, and return a DTO, never an entity (see `CLAUDE.md`). A message typed `IQuery<Result<SomeEntity>>` will not compile where a component consumes it: the
+Send it with `IScopedMediator`, and return a DTO, never an entity (see `.claude/rules/blazor.md`). A message typed `IQuery<Result<SomeEntity>>` will not compile where a component consumes it: the
 feature's `Domain` is referenced with `PrivateAssets="all"` and never reaches the `Web` layer.
 
 ## Tests
@@ -200,6 +290,10 @@ feature's `Domain` is referenced with `PrivateAssets="all"` and never reaches th
 A command or query that enforces a domain rule gets its test on the **entity**, in
 `<Name>.DomainTests` — not only through a handler test. Handler tests cover orchestration:
 that the right entity method was called and the right `Result` came back.
+
+A repository method or a queries method gets its test in `<Name>.InfrastructureTests`, against
+the devcontainer's Postgres: that is the only place a wrong include or a raw SQL typo shows. Handler
+tests substitute the repository, the unit of work or the queries interface with NSubstitute.
 
 Mappers get no tests of their own: the handler test asserting the returned DTO covers them, and a
 DTO property with no source already fails the build.

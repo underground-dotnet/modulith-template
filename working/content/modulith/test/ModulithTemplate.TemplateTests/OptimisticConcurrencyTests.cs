@@ -69,12 +69,11 @@ public sealed class OptimisticConcurrencyTests : IDisposable
         var act = async () =>
         {
             await using var context = CreateContext();
-            var repository = new NotesRepository<VersionedNote>(context);
-            var note = await repository.GetByIdAsync(id, cancellationToken);
-
-            // Before DeleteAsync, which saves at once: an expectation set after it checks nothing.
+            var repository = new NotesRepository(context);
+            var note = await repository.FindByIdAsync(id, cancellationToken);
             repository.ExpectVersion(note!, stale);
-            await repository.DeleteAsync(note!, cancellationToken);
+            repository.Remove(note!);
+            await new NotesUnitOfWork(context).SaveChangesAsync(cancellationToken);
         };
 
         // Assert
@@ -115,8 +114,8 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     private async Task<(Guid Id, uint Version)> AddAsync(VersionedNote note, CancellationToken cancellationToken)
     {
         await using var context = CreateContext();
-        var repository = new NotesRepository<VersionedNote>(context);
-        await repository.AddAsync(note, cancellationToken);
+        new NotesRepository(context).Add(note);
+        await new NotesUnitOfWork(context).SaveChangesAsync(cancellationToken);
         Assert.NotEqual(0u, note.Version);
         return (note.Id, note.Version);
     }
@@ -125,11 +124,11 @@ public sealed class OptimisticConcurrencyTests : IDisposable
     private async Task<VersionedNote> RenameAsync(Guid id, uint version, string text, CancellationToken cancellationToken)
     {
         await using var context = CreateContext();
-        var repository = new NotesRepository<VersionedNote>(context);
-        var note = await repository.GetByIdAsync(id, cancellationToken);
+        var repository = new NotesRepository(context);
+        var note = await repository.FindByIdAsync(id, cancellationToken);
         note!.Rename(text);
         repository.ExpectVersion(note, version);
-        await repository.SaveChangesAsync(cancellationToken);
+        await new NotesUnitOfWork(context).SaveChangesAsync(cancellationToken);
         return note;
     }
 
@@ -140,11 +139,13 @@ public sealed class OptimisticConcurrencyTests : IDisposable
         return (await context.Set<T>().FindAsync([id], cancellationToken))!;
     }
 
-    public sealed class VersionedNote : IVersioned
+    public sealed class VersionedNote : AggregateRoot<Guid>, IVersioned
     {
-        public VersionedNote(string text) => Text = text;
-
-        public Guid Id { get; private set; } = Guid.CreateVersion7();
+        public VersionedNote(string text)
+        {
+            Id = Guid.CreateVersion7();
+            Text = text;
+        }
 
         public string Text { get; private set; }
 
@@ -176,6 +177,8 @@ public sealed class OptimisticConcurrencyTests : IDisposable
         }
     }
 
-    private sealed class NotesRepository<T>(NotesContext dbContext) : FeatureRepository<T>(dbContext)
-        where T : class;
+    private sealed class NotesRepository(NotesContext dbContext)
+        : FeatureRepository<NotesContext, VersionedNote, Guid>(dbContext);
+
+    private sealed class NotesUnitOfWork(NotesContext dbContext) : UnitOfWorkBase<NotesContext>(dbContext);
 }

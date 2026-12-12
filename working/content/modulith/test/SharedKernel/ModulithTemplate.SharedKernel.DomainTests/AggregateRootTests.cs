@@ -12,7 +12,7 @@ public class AggregateRootTests
     /// A minimal aggregate. <c>RaiseDomainEvent</c> is protected, so the only way to buffer an event
     /// is through a named method that says what happened — which is the rule being demonstrated.
     /// </summary>
-    private sealed class TestAggregate : AggregateRoot
+    private sealed class TestAggregate : AggregateRoot<Guid>
     {
         public void DoSomething(string what) => RaiseDomainEvent(new ThingHappenedDomainEvent(what));
     }

@@ -19,7 +19,7 @@ public class DomainEventDispatcherTests
 {
     private sealed record ThingHappenedDomainEvent(string What) : IDomainEvent;
 
-    private sealed class TestAggregate : AggregateRoot
+    private sealed class TestAggregate : AggregateRoot<Guid>
     {
         public void DoSomething(string what) => RaiseDomainEvent(new ThingHappenedDomainEvent(what));
     }
