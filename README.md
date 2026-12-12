@@ -38,10 +38,10 @@ dotnet new modulith-feature --appName MyApp -n Payments
 
 ## Built for AI coding agents
 
-The generated solution ships with a `CLAUDE.md` describing its VSA + DDD architecture, layer
-boundaries, and commands. It gives coding agents the structure and guardrails to add or modify
-features consistently — where each layer's responsibilities end, how features stay isolated from
-one another, and how to verify a change (build, test, architecture tests) before calling it done.
+The generated solution ships with a short `CLAUDE.md` (commands, design decisions and tripwires the
+code can't show), path-scoped rules in `.claude/rules/` that load only when an agent works in feature
+code or Blazor components, and skills for multi-step work such as adding a feature. Architecture tests
+enforce the layer boundaries, so an agent can verify a change (build, test) before calling it done.
 
 ## Development
 
