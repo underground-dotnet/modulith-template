@@ -25,9 +25,9 @@ public class DomainEventDispatchInterceptorTests
 
     private sealed record ThingHappenedDomainEvent(string What) : IDomainEvent;
 
-    private sealed class TrackedAggregate : AggregateRoot<Guid>
+    private sealed class TrackedAggregate : AggregateRoot<int>
     {
-        public int Id { get; init; }
+        public TrackedAggregate(int id) => Id = id;
 
         public void DoSomething(string what) => RaiseDomainEvent(new ThingHappenedDomainEvent(what));
     }
@@ -86,7 +86,7 @@ public class DomainEventDispatchInterceptorTests
     /// <summary>Adds a tracked aggregate that has already raised <paramref name="what"/>.</summary>
     private static TrackedAggregate AttachAggregateThatRaised(DbContext context, int id, string what)
     {
-        var aggregate = new TrackedAggregate { Id = id };
+        var aggregate = new TrackedAggregate(id);
         context.Attach(aggregate);
         aggregate.DoSomething(what);
         return aggregate;
