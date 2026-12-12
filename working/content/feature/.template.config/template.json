@@ -45,7 +45,7 @@
       "id": "addProjectsToSolution",
       "description": "Add projects to solution",
       "manualInstructions": [
-        { "text": "Add the generated projects to the solution manually: dotnet sln add src/Features/<Name>/*/*.csproj test/Features/<Name>/*/*.csproj --include-references false" }
+        { "text": "Add the generated .csproj files to the solution manually with `dotnet sln add`" }
       ],
       "actionId": "D396686C-DE0E-4DE6-906D-291CD29FC5DE",
       "continueOnError": true,
