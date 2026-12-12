@@ -123,7 +123,20 @@ whose projects reference each other wrongly.
 
 ## What goes in it next
 
-Entities and invariants go in `Domain` — see the entity guidance in `CLAUDE.md`. Commands and
-queries follow the `adding-a-command-or-query` skill. If the new feature needs data from an
-existing one, or should react to it, follow `reaching-another-feature` — do **not** add a project
-reference between features.
+Entities and invariants go in `Domain` — see the entity guidance in `CLAUDE.md`. The scaffold has
+no aggregate, so it has no repository either; it has the feature's unit of work and an empty
+`I<Feature>Queries`. With the first aggregate root:
+
+1. The root, say `Shipment`, derives `AggregateRoot<Guid>` (or a strongly typed id), in
+   `Domain/Entities/`, mapped by an `IEntityTypeConfiguration` in `Infrastructure/Data/Configurations/`.
+2. Its repository: `IShipmentRepository : IRepository<Shipment, Guid>` in `Domain`, and
+   `internal sealed ShipmentRepository` deriving `FeatureRepository` in `Infrastructure/Data/`.
+3. Register it in `Configure<Feature>Infrastructure`, beside the unit of work.
+4. Add the migration (step 3 above).
+
+Keep aggregates small: one is what one command changes in one transaction, loaded whole every time.
+Commands and queries follow the `adding-a-command-or-query` skill, which covers loading children
+and the queries interface.
+
+If the new feature needs data from an existing one, or should react to it, follow
+`reaching-another-feature` — do **not** add a project reference between features.

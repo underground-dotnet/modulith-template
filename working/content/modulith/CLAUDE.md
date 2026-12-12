@@ -39,7 +39,8 @@ CRUD table.** New work goes in an existing feature unless a new one is justified
 | A concept with no identity, defined only by its values (`Money`, `Address`, `EmailAddress`) | a **value object** — `record` in `Domain/ValueObjects/` |
 | Consistency between entities inside one aggregate | the **aggregate root**'s methods |
 | A rule spanning several aggregates | a **`*DomainService`** in `Domain/Services/`, given the entities its handler loaded |
-| A reusable query predicate | a **`*Spec`** in `Domain/Specifications/` |
+| Finding, adding and removing an aggregate for a command | its **`I*Repository`** in `Domain`, implemented in `Infrastructure/Data/` |
+| A read for display — a list, a count, a projection, raw SQL | the feature's **`I<Feature>Queries`** in `Application/Queries/`, implemented in `Infrastructure/Queries/` |
 | Sequencing: load → call domain → persist → map | the **handler** in `Application` |
 | The *shape* of input typed into a Blazor form — for instant feedback | a **`*FormModel`** (DataAnnotations) beside its form in `Web` |
 | The *shape* of a message from a caller with no form — an endpoint, a consumer, a job | a **`*CommandValidator`** beside its command (FluentValidation) |
@@ -54,7 +55,8 @@ concept beneath it (`Domain/ValueObjects/Shipping/`, `Web/Components/Checkout/`)
 ### Writing entities
 
 Entities are rich, not data bags: private setters, named methods that say what happened (`Confirm`),
-a factory instead of `new`, other aggregates referenced by id.
+a factory instead of `new`, other aggregates referenced by id. **Every aggregate root derives
+`AggregateRoot<TId>`**, which carries its `Id`; its repository depends on that.
 
 - **Invariants are enforced in the constructor and in every mutator**, so no call path can produce an
   invalid entity.
@@ -67,7 +69,16 @@ Every operation is a `public sealed record` message (`ICommand<T>` / `IQuery<T>`
 `public sealed` handler, in a folder of its own.
 
 **The handler loads, the domain decides.** The handler resolves ids into entities through
-repositories and specs and passes the entities down.
+repositories and passes the entities down.
+
+**Commands go through repositories, reads through `I<Feature>Queries` — never the other way
+round** (architecture tests enforce it). A repository only stages: nothing is written until the
+command handler calls its feature's `I<Feature>UnitOfWork.SaveChangesAsync`.
+
+**An aggregate is loaded whole, and no database call sits inside a loop.** A repository whose
+aggregate has children overrides `IncludeChildren`; several ids load with one `FindByIdsAsync`. When
+a whole aggregate is too slow to load, split it into smaller aggregates rather than loading part of
+it (skill: `adding-a-command-or-query`).
 
 **Handlers always return `Result` / `Result<T>`** — the exception and validation behaviours silently
 skip anything else. **Handlers must be `public`**: the mediator's generated code in the host references
