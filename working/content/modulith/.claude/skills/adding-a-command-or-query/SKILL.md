@@ -282,7 +282,7 @@ If you cannot tell which the operation needs, ask the user before choosing.
 
 ## Calling it from Blazor
 
-Send it with `IScopedMediator`, and return a DTO, never an entity (see `CLAUDE.md`). A message typed `IQuery<Result<SomeEntity>>` will not compile where a component consumes it: the
+Send it with `IScopedMediator`, and return a DTO, never an entity (see `.claude/rules/blazor.md`). A message typed `IQuery<Result<SomeEntity>>` will not compile where a component consumes it: the
 feature's `Domain` is referenced with `PrivateAssets="all"` and never reaches the `Web` layer.
 
 ## Tests

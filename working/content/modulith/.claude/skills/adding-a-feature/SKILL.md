@@ -123,7 +123,7 @@ whose projects reference each other wrongly.
 
 ## What goes in it next
 
-Entities and invariants go in `Domain` — see the entity guidance in `CLAUDE.md`. The scaffold has
+Entities and invariants go in `Domain` — see `.claude/rules/feature-code.md`. The scaffold has
 no aggregate, so it has no repository either; it has the feature's unit of work and an empty
 `I<Feature>Queries`. With the first aggregate root:
 
