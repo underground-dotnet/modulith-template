@@ -3,20 +3,28 @@ using System.Data;
 namespace ModulithTemplate.SharedKernel.Domain;
 
 /// <summary>
-/// Coordinates several persistence operations inside a single database transaction.
+/// Commits what a feature's repositories staged, and coordinates saves that must commit together.
 /// </summary>
 /// <remarks>
-/// A single <c>SaveChangesAsync</c> is already atomic, domain events included. This is for what
-/// that does not cover: an operation spanning <i>more than one save</i> which must still commit or
-/// roll back as a whole. Like <see cref="IRepository{T}"/>, features inject their own derived
-/// interface rather than this one: a container binding <c>IUnitOfWork</c> itself would keep only
-/// the last feature registered and hand every other one the wrong context's transaction.
+/// Features inject their own derived interface rather than this one: a container binding
+/// <c>IUnitOfWork</c> itself would keep only the last feature registered and hand every other one
+/// the wrong context.
 /// </remarks>
 public interface IUnitOfWork
 {
     /// <summary>
-    /// Runs <paramref name="action"/> inside a transaction, committing when it returns and rolling
-    /// back if it throws; a transaction already open is joined instead, and left to its owner.
+    /// Saves every change the feature's repositories staged, atomically and with its domain events.
+    /// </summary>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <exception cref="Exceptions.ConcurrencyException">
+    /// A row expected at a version (<see cref="IRepository{TAggregate, TId}.ExpectVersion"/>) has moved on.
+    /// </exception>
+    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// For an operation spanning <i>more than one save</i>: runs <paramref name="action"/> inside a
+    /// transaction, committing when it returns and rolling back if it throws; a transaction already
+    /// open is joined instead, and left to its owner.
     /// </summary>
     /// <remarks>
     /// A retrying execution strategy may run <paramref name="action"/> again from an empty change

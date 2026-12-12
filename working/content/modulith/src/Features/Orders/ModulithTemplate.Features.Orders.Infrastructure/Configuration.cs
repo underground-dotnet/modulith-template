@@ -2,9 +2,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using ModulithTemplate.Features.Orders.Application;
+using ModulithTemplate.Features.Orders.Application.Queries;
 using ModulithTemplate.Features.Orders.Domain;
 using ModulithTemplate.Features.Orders.Infrastructure.Data;
 using ModulithTemplate.Features.Orders.Infrastructure.Events;
+using ModulithTemplate.Features.Orders.Infrastructure.Queries;
 using ModulithTemplate.SharedKernel.Infrastructure;
 
 using Underground.Outbox.Configuration;
@@ -17,7 +19,8 @@ public static class Configuration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<OrdersContext>(configuration, schema: "orders");
-        services.AddScoped(typeof(IOrdersRepository<>), typeof(OrdersRepository<>));
+        services.AddScoped<ISomeEntityRepository, SomeEntityRepository>();
+        services.AddScoped<IOrdersQueries, OrdersQueries>();
         services.AddScoped<IOrdersUnitOfWork, OrdersUnitOfWork>();
         services.AddScoped<IOrdersIntegrationEventPublisher, OrdersIntegrationEventPublisher>();
 

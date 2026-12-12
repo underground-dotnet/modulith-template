@@ -2,9 +2,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using ModulithTemplate.Features.Payments.Application;
+using ModulithTemplate.Features.Payments.Application.Queries;
 using ModulithTemplate.Features.Payments.Domain;
 using ModulithTemplate.Features.Payments.Infrastructure.Data;
 using ModulithTemplate.Features.Payments.Infrastructure.Events;
+using ModulithTemplate.Features.Payments.Infrastructure.Queries;
 using ModulithTemplate.SharedKernel.Infrastructure;
 
 using Underground.Outbox.Configuration;
@@ -17,7 +19,8 @@ public static class Configuration
         this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<PaymentsContext>(configuration, schema: "payments");
-        services.AddScoped(typeof(IPaymentsRepository<>), typeof(PaymentsRepository<>));
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IPaymentsQueries, PaymentsQueries>();
         services.AddScoped<IPaymentsUnitOfWork, PaymentsUnitOfWork>();
         services.AddScoped<IPaymentsIntegrationEventPublisher, PaymentsIntegrationEventPublisher>();
 

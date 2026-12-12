@@ -25,7 +25,7 @@ public class DomainEventDispatchInterceptorTests
 
     private sealed record ThingHappenedDomainEvent(string What) : IDomainEvent;
 
-    private sealed class TrackedAggregate : AggregateRoot
+    private sealed class TrackedAggregate : AggregateRoot<Guid>
     {
         public int Id { get; init; }
 

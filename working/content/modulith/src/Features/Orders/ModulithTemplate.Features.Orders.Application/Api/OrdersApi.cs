@@ -1,6 +1,5 @@
+using ModulithTemplate.Features.Orders.Application.Queries;
 using ModulithTemplate.Features.Orders.Contracts.Api;
-using ModulithTemplate.Features.Orders.Domain;
-using ModulithTemplate.Features.Orders.Domain.Entities;
 
 namespace ModulithTemplate.Features.Orders.Application.Api;
 
@@ -9,13 +8,13 @@ namespace ModulithTemplate.Features.Orders.Application.Api;
 /// </summary>
 /// <remarks>
 /// The interface is published in <c>Contracts</c>; the implementation stays here in Application,
-/// where it can reach the repository. A consumer therefore compiles against the contract alone and
+/// where it can reach the feature's queries. A consumer therefore compiles against the contract alone and
 /// never sees the Orders domain.
 /// </remarks>
-/// <param name="repository">The Orders feature's repository.</param>
-public sealed class OrdersApi(IOrdersRepository<SomeEntity> repository) : IOrdersApi
+/// <param name="queries">The Orders feature's reads.</param>
+public sealed class OrdersApi(IOrdersQueries queries) : IOrdersApi
 {
     /// <inheritdoc />
     public async ValueTask<OrdersSummaryDto> GetSummaryAsync(CancellationToken cancellationToken) =>
-        new(await repository.CountAsync(cancellationToken));
+        new(await queries.CountSomeEntitiesAsync(cancellationToken));
 }

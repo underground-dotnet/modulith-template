@@ -3,6 +3,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 
 using ModulithTemplate.SharedKernel.Domain;
+using ModulithTemplate.SharedKernel.Domain.Exceptions;
 
 namespace ModulithTemplate.SharedKernel.Infrastructure;
 
@@ -10,17 +11,28 @@ namespace ModulithTemplate.SharedKernel.Infrastructure;
 /// EF Core implementation of <see cref="IUnitOfWork"/> for a feature's own context.
 /// </summary>
 /// <remarks>
-/// The counterpart to <c>FeatureRepository&lt;T&gt;</c>, and derived from the same way: a feature
-/// declares a body-less <c>XxxUnitOfWork : UnitOfWorkBase&lt;XxxContext&gt;, IXxxUnitOfWork</c>
-/// purely to bind its marker interface to its own context, which is what keeps one feature's
-/// transactions off another's connection. Generic in the context type rather than taking a plain
-/// <c>DbContext</c>, so a sibling feature's context would not compile.
+/// A feature declares a body-less <c>XxxUnitOfWork : UnitOfWorkBase&lt;XxxContext&gt;, IXxxUnitOfWork</c>
+/// purely to bind its marker interface to its own context, the one its repositories stage changes
+/// on.
 /// </remarks>
 /// <typeparam name="TContext">The feature's context type.</typeparam>
 /// <param name="dbContext">The feature's context, whose connection the transaction is opened on.</param>
 public abstract class UnitOfWorkBase<TContext>(TContext dbContext) : IUnitOfWork
     where TContext : DbContext
 {
+    /// <inheritdoc />
+    public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyException(ex.Message, ex);
+        }
+    }
+
     /// <inheritdoc />
     public async Task ExecuteInTransactionAsync(
         Func<Task> action,

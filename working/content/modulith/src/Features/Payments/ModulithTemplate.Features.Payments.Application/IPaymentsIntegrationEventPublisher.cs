@@ -7,7 +7,7 @@ namespace ModulithTemplate.Features.Payments.Application;
 /// </summary>
 /// <remarks>
 /// The per-feature marker is what binds the registration to this feature's own context, exactly as
-/// <see cref="IPaymentsRepository{T}"/> does; registering the shared
+/// <c>IPaymentsUnitOfWork</c> does; registering the shared
 /// <see cref="IIntegrationEventPublisher"/> would let the last feature registered win for every
 /// feature, and events would be staged on a sibling's connection.
 /// </remarks>

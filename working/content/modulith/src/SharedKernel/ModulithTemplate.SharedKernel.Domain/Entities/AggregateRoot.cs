@@ -5,17 +5,22 @@ using ModulithTemplate.SharedKernel.Domain.Events;
 namespace ModulithTemplate.SharedKernel.Domain.Entities;
 
 /// <summary>
-/// Base class for an aggregate root — the one entity in an aggregate that outside code holds a
-/// reference to, and the only place domain events are raised.
+/// The identity-free half of an aggregate root: the domain events it buffers. Derive
+/// <see cref="AggregateRoot{TId}"/>, never this.
 /// </summary>
 /// <remarks>
-/// Deriving is opt-in: an entity that raises no events does not need this type. Events buffered here
-/// are collected and published by the host's dispatch interceptor during
-/// <c>SaveChangesAsync</c>, then cleared, so they fire exactly once per save.
+/// Events buffered here are collected and published by the host's dispatch interceptor during
+/// <c>SaveChangesAsync</c>, then cleared, so they fire exactly once per save. Non-generic so that
+/// interceptor can find every root, whatever its id type.
 /// </remarks>
 public abstract class AggregateRoot
 {
     private readonly List<IDomainEvent> _domainEvents = [];
+
+    /// <summary>Only <see cref="AggregateRoot{TId}"/> derives from this directly.</summary>
+    private protected AggregateRoot()
+    {
+    }
 
     /// <summary>
     /// The domain events raised on this aggregate and not yet dispatched.
@@ -48,4 +53,17 @@ public abstract class AggregateRoot
     /// already in flight.
     /// </remarks>
     public void ClearDomainEvents() => _domainEvents.Clear();
+}
+
+/// <summary>
+/// Base class for an aggregate root — the one entity in an aggregate that outside code holds, the
+/// carrier of its identity, and what a repository finds, adds and removes.
+/// </summary>
+/// <remarks>Every aggregate root derives from it, whether or not it raises events.</remarks>
+/// <typeparam name="TId">The identity's type: <see cref="Guid"/>, or a strongly typed id.</typeparam>
+public abstract class AggregateRoot<TId> : AggregateRoot
+    where TId : notnull
+{
+    /// <summary>The aggregate's identity, set once by the derived constructor.</summary>
+    public TId Id { get; protected init; } = default!;
 }

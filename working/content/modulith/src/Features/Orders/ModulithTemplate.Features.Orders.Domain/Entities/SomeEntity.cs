@@ -7,10 +7,8 @@ namespace ModulithTemplate.Features.Orders.Domain.Entities;
 /// A placeholder aggregate, mapped so the scaffold has something real to read and write; delete it
 /// once the feature has entities of its own.
 /// </summary>
-public sealed class SomeEntity : AggregateRoot
+public sealed class SomeEntity : AggregateRoot<Guid>
 {
-    public Guid Id { get; private set; }
-
     public string Name { get; private set; } = null!;
 
     /// <summary>What this entity is worth, announced to siblings when it is created.</summary>

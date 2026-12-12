@@ -17,7 +17,7 @@ namespace ModulithTemplate.ArchitectureTests;
 /// (the interface and the DTOs it returns).
 /// <para>
 /// Matching nothing must pass, not fail — a naming rule with no matches means the solution has no
-/// specifications <i>yet</i>, which is the normal state of a fresh scaffold. ArchUnitNET throws in
+/// mappers <i>yet</i>, which is the normal state of a fresh scaffold. ArchUnitNET throws in
 /// that case, so every helper opts out via <c>WithoutRequiringPositiveResults()</c>. Rules are
 /// scoped to feature assemblies, because the shared projects deliberately define abstractions with
 /// the same suffixes (<c>IDomainEvent</c>, <c>IDomainEventHandler</c>).
@@ -33,11 +33,17 @@ public class NamingConventionTests
 
     private static readonly PlacementRule[] Placements =
     [
-        new("specification", ["Spec"], ["Domain.Specifications"]),
         new("mapper", ["Mapper"], ["Application.Mappers"]),
         new("domain service", ["DomainService"], ["Domain.Services"]),
         new("command", ["Command", "CommandHandler", "CommandValidator"], ["Application.Commands"]),
         new("query", ["Query", "QueryHandler", "QueryValidator"], ["Application.Queries"]),
+
+        // The read side: the interface beside the queries it serves, the implementation in
+        // Infrastructure. RepositoryAndQueriesTests holds each to its assembly.
+        new("queries", ["Queries"], ["Application.Queries", "Infrastructure.Queries"]),
+
+        // The write side: the interface anywhere in Domain, the implementation beside the context.
+        new("repository", ["Repository"], ["Domain", "Infrastructure.Data"]),
 
         // Two homes, meaning different things. Application.Dtos is the feature's own read model,
         // free to change with the feature. Contracts.Api is published, and changing it breaks every
@@ -45,7 +51,7 @@ public class NamingConventionTests
         new("dto", ["Dto"], ["Application.Dtos", "Contracts.Api"]),
 
         // Likewise: the interface is published from Contracts.Api, while the implementation stays in
-        // the owning feature's Application.Api, where it can reach the repository.
+        // the owning feature's Application.Api, where it can reach the feature's queries.
         new("module api", ["Api"], ["Contracts.Api", "Application.Api"]),
 
         new("domain event", ["DomainEvent"], ["Domain.Events"]),
@@ -67,11 +73,11 @@ public class NamingConventionTests
 
     private static readonly ContentRule[] Contents =
     [
-        new("Domain.Specifications", ["Spec"]),
         new("Application.Mappers", ["Mapper"]),
         new("Domain.Services", ["DomainService"]),
         new("Application.Commands", ["Command", "CommandHandler", "CommandValidator"]),
-        new("Application.Queries", ["Query", "QueryHandler", "QueryValidator"]),
+        new("Application.Queries", ["Query", "QueryHandler", "QueryValidator", "Queries"]),
+        new("Infrastructure.Queries", ["Queries"]),
         new("Application.Dtos", ["Dto"]),
 
         // The published surface: the interface and the read models it returns, side by side.
@@ -143,7 +149,7 @@ public class NamingConventionTests
 
     /// <summary>
     /// Builds a type-name regex matching a suffix, tolerating the CLR arity suffix generic types
-    /// carry: <c>ByIdSpec&lt;T&gt;</c> reports its name as <c>ByIdSpec`1</c>, which a plain
+    /// carry: <c>ByIdMapper&lt;T&gt;</c> reports its name as <c>ByIdMapper`1</c>, which a plain
     /// <c>HaveNameEndingWith</c> would both wrongly fail and fail to select.
     /// </summary>
     private static string BuildTypeNamePattern(string[] typeSuffixes) =>
