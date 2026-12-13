@@ -18,17 +18,18 @@ public class HandlerResultTests
     {
         // Arrange
         var handlers = FindHandlerResponses();
-        Assert.True(handlers.Length > 0, "No command or query handler was found; the rule would pass vacuously.");
 
         // Act
-        var violations =
-            from handler in handlers
-            where !handler.Response.GetInterfaces().Any(contract =>
-                contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IFailable<>))
-            select $"{handler.Type.Name} returns {handler.Response.Name}";
+        string[] found =
+        [
+            .. from handler in handlers
+               where !handler.Response.GetInterfaces().Any(contract =>
+                   contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IFailable<>))
+               select $"{handler.Type.Name} returns {handler.Response.Name}",
+        ];
 
         // Assert
-        var found = violations.Distinct(StringComparer.Ordinal).ToArray();
+        Assert.True(handlers.Length > 0, "No command or query handler was found; the rule would pass vacuously.");
         Assert.True(
             found.Length == 0,
             string.Join(Environment.NewLine, found.Select(violation => "  - " + violation))

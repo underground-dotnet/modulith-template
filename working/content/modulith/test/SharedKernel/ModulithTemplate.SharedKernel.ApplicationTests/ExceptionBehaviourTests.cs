@@ -50,7 +50,7 @@ public class ExceptionBehaviourTests
         var result = await behaviour.Handle(new TestCommand(), (_, _) => throw boom, TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.True(result is UnexpectedError { Exception: var thrown } && ReferenceEquals(thrown, boom));
+        Assert.Same(boom, Assert.IsType<UnexpectedError>(ErrorOf(result)).Exception);
     }
 
     [Fact]

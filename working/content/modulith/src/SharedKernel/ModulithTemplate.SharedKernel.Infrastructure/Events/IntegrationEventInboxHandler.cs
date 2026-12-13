@@ -106,6 +106,6 @@ public abstract class IntegrationEventInboxHandler<TEvent, TContext>(
     }
 
     private static string DescribeError(Error error) => error is ValidationFailed validation
-        ? $"{error.Message} " + string.Join("; ", validation.Fields.Select(field => $"{field.PropertyName}: {field.Message}"))
+        ? $"{error.Message} {validation.DescribeFields()}"
         : error.Message;
 }

@@ -74,8 +74,7 @@ public sealed class LoggingBehaviour<TMessage, TResponse>(
     private static string FormatErrorForLog(Error error) => error switch
     {
         BusinessError business => $"{business.Code}: {business.Message}",
-        ValidationFailed validation => string.Join(
-            "; ", validation.Fields.Select(field => $"{field.PropertyName}: {field.Message}")),
+        ValidationFailed validation => validation.DescribeFields(),
         _ => error.Message,
     };
 }
