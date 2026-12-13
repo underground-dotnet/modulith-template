@@ -1,5 +1,3 @@
-using FluentResults;
-
 using Mediator;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ModulithTemplate.Features.Orders.Contracts.Events;
 using ModulithTemplate.Features.Payments.Application.Commands.RecordPayment;
 using ModulithTemplate.Features.Payments.Infrastructure.Data;
+using ModulithTemplate.SharedKernel.Application.Results;
 using ModulithTemplate.SharedKernel.Infrastructure.Events;
 
 using Underground.Outbox;

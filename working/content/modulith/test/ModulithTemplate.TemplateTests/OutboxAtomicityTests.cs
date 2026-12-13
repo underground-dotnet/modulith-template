@@ -6,6 +6,7 @@ using ModulithTemplate.Features.Orders.Application.Commands.AddSomeEntity;
 using ModulithTemplate.Features.Orders.Contracts.Events;
 using ModulithTemplate.Features.Orders.Domain.Entities;
 using ModulithTemplate.Features.Orders.Infrastructure.Data;
+using ModulithTemplate.SharedKernel.Application.Results;
 
 using Underground.Outbox.Data;
 
@@ -35,7 +36,7 @@ public class OutboxAtomicityTests
         var result = await solution.SendAsync(CreateCommand(), cancellationToken);
 
         // Assert
-        Assert.True(result.IsSuccess);
+        Assert.True(result is Success);
 
         // The crux: one save, and both rows were in it. Two saves would mean the event could survive
         // a failure of the change it describes, or the other way round.

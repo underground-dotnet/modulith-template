@@ -55,7 +55,7 @@ in the feature's `Configure<Name>Infrastructure`; the publisher never names a co
 Each consumer applies each event **exactly once, in a transaction of its own**, so the Command opens no
 transaction and needs no "already done?" check.
 
-- **A failed `Result` is retried** with backoff, a Business Rule Violation included. It stalls only that
+- **A Command returning an `Error` is retried** with backoff, a Business Rule Violation included. It stalls only that
   consumer's Group for that aggregate. A consumer that should accept a refusal models it in its Command.
 - **One inbox handler per feature per event.**
 - **Keep the Command short and inside this feature's data**: it holds the inbox transaction open. Reach

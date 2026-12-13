@@ -1,17 +1,16 @@
-using FluentResults;
-
 using FluentValidation;
 using FluentValidation.Results;
 
 using Mediator;
 
 using ModulithTemplate.SharedKernel.Application.Errors;
+using ModulithTemplate.SharedKernel.Application.Results;
 
 namespace ModulithTemplate.SharedKernel.Application.Behaviours;
 
 /// <summary>
 /// Runs every <see cref="IValidator{T}"/> registered for a message before its handler, turning any
-/// rule failure into a failed result of the handler's own response type.
+/// rule failure into one <see cref="ValidationFailed"/> of the handler's own response type.
 /// </summary>
 /// <typeparam name="TMessage">The message being handled.</typeparam>
 /// <typeparam name="TResponse">The handler's response type.</typeparam>
@@ -29,7 +28,7 @@ namespace ModulithTemplate.SharedKernel.Application.Behaviours;
 public sealed class ValidationBehaviour<TMessage, TResponse>(IEnumerable<IValidator<TMessage>> validators)
     : IPipelineBehavior<TMessage, TResponse>
     where TMessage : IMessage
-    where TResponse : ResultBase<TResponse>, new()
+    where TResponse : IFailable<TResponse>
 {
     /// <inheritdoc />
     public async ValueTask<TResponse> Handle(
@@ -38,11 +37,11 @@ public sealed class ValidationBehaviour<TMessage, TResponse>(IEnumerable<IValida
         CancellationToken cancellationToken)
     {
         List<ValidationFailure>? failures = null;
-        var context = new ValidationContext<TMessage>(message);
 
         foreach (var validator in validators)
         {
-            var validation = await validator.ValidateAsync(context, cancellationToken);
+            // A context per validator: a shared one accumulates failures, repeating earlier validators' in each result.
+            var validation = await validator.ValidateAsync(new ValidationContext<TMessage>(message), cancellationToken);
             if (!validation.IsValid)
             {
                 (failures ??= []).AddRange(validation.Errors);
@@ -54,7 +53,7 @@ public sealed class ValidationBehaviour<TMessage, TResponse>(IEnumerable<IValida
             return await next(message, cancellationToken);
         }
 
-        return new TResponse().WithErrors(
-            failures.Select(failure => new ValidationError(failure.PropertyName, failure.ErrorMessage)));
+        return TResponse.FromError(new ValidationFailed(
+            [.. failures.Select(failure => new FieldError(failure.PropertyName, failure.ErrorMessage))]));
     }
 }

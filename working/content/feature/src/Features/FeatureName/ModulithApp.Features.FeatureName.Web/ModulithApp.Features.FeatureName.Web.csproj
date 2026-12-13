@@ -3,7 +3,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Mediator.Abstractions" />
-    <PackageReference Include="FluentResults" />
   </ItemGroup>
 
   <ItemGroup>

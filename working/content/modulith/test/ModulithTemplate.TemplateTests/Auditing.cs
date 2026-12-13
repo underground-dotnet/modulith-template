@@ -1,5 +1,3 @@
-using FluentResults;
-
 using Mediator;
 
 using Microsoft.AspNetCore.Builder;
@@ -7,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using ModulithTemplate.Features.Orders.Contracts.Events;
+using ModulithTemplate.SharedKernel.Application.Errors;
+using ModulithTemplate.SharedKernel.Application.Results;
 using ModulithTemplate.SharedKernel.Infrastructure;
 using ModulithTemplate.SharedKernel.Infrastructure.Events;
 
@@ -82,6 +82,9 @@ public static class Auditing
     /// <param name="Name">The announced entity's name.</param>
     public sealed record RecordAuditCommand(string Name) : ICommand<Result>;
 
+    /// <summary>This Consumer's own refusal, derived as a feature would derive one.</summary>
+    public sealed record RefusedError() : Error("refused");
+
     /// <summary>Handles <see cref="RecordAuditCommand"/>.</summary>
     /// <param name="context">The Consumer's context.</param>
     public sealed class RecordAuditCommandHandler(AuditContext context) : ICommandHandler<RecordAuditCommand, Result>
@@ -92,7 +95,7 @@ public static class Auditing
             context.Add(AuditEntry.CreateFor(command.Name));
             await context.SaveChangesAsync(cancellationToken);
             return string.Equals(command.Name, Refused, StringComparison.Ordinal)
-                ? Result.Fail("refused")
+                ? new RefusedError()
                 : Result.Ok();
         }
     }

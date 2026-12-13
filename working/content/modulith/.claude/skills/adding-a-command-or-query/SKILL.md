@@ -59,7 +59,7 @@ Orchestrates and nothing more. It acts as the ApplicationService in a DDD archit
 service, and saves through the feature's unit of work. A **query** handler reads through the
 feature's `I<Feature>Queries` and returns what it gets. The loading is the handler's alone: a domain
 service is handed the loaded entities, never ids. **No `try`/`catch`** — unhandled exceptions become
-a failed `Result` centrally, and a `BusinessException` becomes a `BusinessError` the user sees (below).
+an `Error` result centrally, and a `BusinessException` becomes a `BusinessError` the user sees (below).
 
 ```csharp
 public sealed class ConfirmOrderCommandHandler(IOrderRepository orders, IOrdersUnitOfWork unitOfWork)
@@ -70,7 +70,7 @@ public sealed class ConfirmOrderCommandHandler(IOrderRepository orders, IOrdersU
         var order = await orders.FindByIdAsync(command.OrderId, cancellationToken);
         if (order is null)
         {
-            return Result.Fail(new NotFoundError(nameof(Order), command.OrderId));
+            return new NotFoundError(nameof(Order), command.OrderId);
         }
 
         order.Confirm();
@@ -83,8 +83,30 @@ public sealed class ConfirmOrderCommandHandler(IOrderRepository orders, IOrdersU
 A missing aggregate is a `NotFoundError` (`SharedKernel.Application/Errors/`), returned, not thrown.
 
 A handler that decides whether something is *valid*, rather than reacting to the domain's answer,
-has taken work that belongs in the entity. It is `public` and returns `Result` / `Result<T>` (see
-`CLAUDE.md`).
+has taken work that belongs in the entity. It is `public` and returns `Result` (no value) or
+`Result<T>` from `SharedKernel.Application/Results/`; an architecture test fails on anything else.
+A `Result<T>` handler returns the value or an error directly (`return dto;`, `return new
+NotFoundError(...);`); a `Result` handler returns `Result.Ok()` or an error.
+
+## Branching on a result
+
+A caller branches with a `switch` expression: a success arm (`Success` for `Result`, the value's
+type for `Result<T>`) and a final `Error` arm. Without a discard, the compiler warns when either is
+missing, and the warning-clean build fails. Match the error types you care about before the `Error`
+arm; a result has no success flag or value accessor to read instead.
+
+```csharp
+var message = await mediator.Send(new GetOrderQuery(orderId), cancellationToken) switch
+{
+    OrderDto order => $"Order {order.Number}",
+    NotFoundError => "No such order.",
+    Error => "The order could not be loaded.",
+};
+```
+
+Only a `switch` expression is checked: an `if`/`is` chain or a `switch` statement compiles with an
+arm missing. A feature-specific failure derives from `Error` (`public sealed record
+OrderLockedError(Guid OrderId) : Error("...")`) in the feature's Application layer.
 
 ## Mapping to a DTO
 
@@ -100,7 +122,7 @@ internal static partial class SomeEntityMapper
 }
 
 // In a command handler that returns what it changed
-return Result.Ok(order.ToDto());
+return order.ToDto();
 ```
 
 - **Mappers read entities; they never build them.** A command reaches its entity through a factory
@@ -189,7 +211,7 @@ before the handler.
 **Add one only when the message has a caller without a form** — a minimal API endpoint, an
 integration-event consumer, a background job. For those, the validator is the boundary: without it
 malformed input reaches the entity, throws, and is logged as an error and returned as an
-`ExceptionalError` with no field name.
+`UnexpectedError` with no field name.
 
 **A command sent only from a Blazor form gets none**: the form model checks the input on the server
 and the entity enforces the same rules, so a validator would write them a third time (skill:
@@ -203,9 +225,10 @@ Anything depending on domain state (may this order still be changed? is this qua
 invariant and belongs in the entity or a domain service, where it holds for every caller. **Never
 inject a repository into a validator.**
 
-Failures come back as a failed `Result` carrying one `ValidationError` per broken rule
-(`ModulithTemplate.SharedKernel.Application/Errors/ValidationError.cs`), each with the `PropertyName`
-it was declared on.
+Failures come back as one `ValidationFailed` error
+(`ModulithTemplate.SharedKernel.Application/Errors/ValidationFailed.cs`) whose `Fields` list every
+broken rule's `PropertyName` and `Message`. A handler may return a `ValidationFailed` itself for a
+check that needs a lookup but still reads as a field error.
 
 ## Refusing an operation: `BusinessException`
 
@@ -230,7 +253,7 @@ if (await repository.IsNameTakenAsync(command.Name, cancellationToken))
 
 - **The code** is the key a translation is looked up by; the English message is what shows until
   one exists. Parameters fill the translation's placeholders (`{Name}`).
-- **The pipeline** turns it into a failed `Result` carrying a `BusinessError` (`Code`, `Parameters`,
+- **The pipeline** turns it into a `BusinessError` result (`Code`, `Parameters`,
   `Message`), logged as a warning with no stack trace. A component shows that message (skill:
   `adding-a-blazor-form`); every other error stays generic.
 - **Not for malformed input.** A blank name or out-of-range amount is an `ArgumentException` guard in
@@ -257,7 +280,7 @@ is the way:
   var order = await repository.FindByIdAsync(command.OrderId, cancellationToken);
   if (order is null)
   {
-      return Result.Fail(new NotFoundError(nameof(Order), command.OrderId));
+      return new NotFoundError(nameof(Order), command.OrderId);
   }
 
   repository.ExpectVersion(order, command.Version);
@@ -271,9 +294,9 @@ is the way:
 - **The DTO carries `Version`**, and a change returns the item with its new one, for the caller's
   next change to it.
 - **No version check in the entity.** The database is the one check. A stale save becomes a failed
-  `Result` carrying a `ConcurrencyError` — not a `BusinessError`, because there is no rule to show,
+  `ConcurrencyError` result — not a `BusinessError`, because there is no rule to show,
   only a copy to reload. What the UI does about it (say so, reload, offer to reapply) is the app's
-  decision; detect it with `result.HasError<ConcurrencyError>()`.
+  decision; detect it with a `ConcurrencyError` arm in the caller's `switch`.
 
 **The check is per row.** A child entity implementing `IVersioned` has its own version, and changing
 it does not move the root's, so two people editing different children never conflict. If a rule

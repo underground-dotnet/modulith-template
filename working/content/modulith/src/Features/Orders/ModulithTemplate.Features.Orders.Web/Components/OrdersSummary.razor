@@ -42,18 +42,14 @@ else
     {
         // IScopedMediator, never a directly injected IMediator: it gives the message a DI scope of
         // its own, so the handler's DbContext lives and dies with it rather than with the circuit.
-        var result = await Mediator.SendAsync(new GetSomeEntityCountQuery());
-
-        if (result.IsSuccess)
+        // On a fresh scaffold the one likely failure is the missing table; the pipeline's
+        // ExceptionBehaviour has already logged the real exception.
+        _count = await Mediator.SendAsync(new GetSomeEntityCountQuery()) switch
         {
-            _count = result.Value;
-        }
-        else
-        {
-            // On a fresh scaffold the one likely failure is the missing table; the pipeline's
-            // ExceptionBehaviour has already logged the real exception.
-            _failed = true;
-        }
+            int count => count,
+            Error => null,
+        };
+        _failed = _count is null;
     }
 
     private async Task AddAsync(SomeEntityFormModel form)
@@ -63,18 +59,18 @@ else
 
         try
         {
-            var result = await Mediator.SendAsync(form.ToAddSomeEntityCommand());
+            // Only a business error's message is meant for the user; any other may leak internals.
+            _submitError = await Mediator.SendAsync(form.ToAddSomeEntityCommand()) switch
+            {
+                Success => null,
+                BusinessError business => business.Message,
+                Error => "The entity could not be added.",
+            };
 
-            if (result.IsSuccess)
+            if (_submitError is null)
             {
                 _form = new SomeEntityFormModel();
                 await LoadCountAsync();
-            }
-            else
-            {
-                // Only a business error's message is meant for the user; any other may leak internals.
-                _submitError = result.Errors.OfType<BusinessError>().FirstOrDefault()?.Message
-                    ?? "The entity could not be added.";
             }
         }
         finally

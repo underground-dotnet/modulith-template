@@ -1,9 +1,8 @@
-using FluentResults;
-
 using Mediator;
 
 using ModulithTemplate.Features.Orders.Domain;
 using ModulithTemplate.Features.Orders.Domain.Entities;
+using ModulithTemplate.SharedKernel.Application.Results;
 
 namespace ModulithTemplate.Features.Orders.Application.Commands.AddSomeEntity;
 

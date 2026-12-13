@@ -1,11 +1,10 @@
-using FluentResults;
-
 using FluentValidation;
 
 using Mediator;
 
 using ModulithTemplate.SharedKernel.Application.Behaviours;
 using ModulithTemplate.SharedKernel.Application.Errors;
+using ModulithTemplate.SharedKernel.Application.Results;
 
 namespace ModulithTemplate.SharedKernel.ApplicationTests;
 
@@ -15,7 +14,7 @@ public class ValidationBehaviourTests
     /// <summary>Stand-in message type with a property for the validators below to check.</summary>
     public sealed record TestCommand(string Name) : ICommand<Result>;
 
-    /// <summary>Stand-in message type for the generic <see cref="Result{TValue}"/> case.</summary>
+    /// <summary>Stand-in message type for the generic <see cref="Result{T}"/> case.</summary>
     public sealed record TestQuery(int Page) : IQuery<Result<int>>;
 
     private sealed class NameNotEmptyValidator : AbstractValidator<TestCommand>
@@ -48,7 +47,7 @@ public class ValidationBehaviourTests
 
         // Assert
         Assert.True(handlerCalled);
-        Assert.True(result.IsSuccess);
+        Assert.True(result is Success);
     }
 
     [Fact]
@@ -66,7 +65,7 @@ public class ValidationBehaviourTests
 
         // Assert
         Assert.True(handlerCalled);
-        Assert.True(result.IsSuccess);
+        Assert.True(result is Success);
     }
 
     [Fact]
@@ -84,10 +83,9 @@ public class ValidationBehaviourTests
 
         // Assert
         Assert.False(handlerCalled);
-        Assert.True(result.IsFailed);
-        var error = Assert.IsType<ValidationError>(Assert.Single(result.Errors));
-        Assert.Equal(nameof(TestCommand.Name), error.PropertyName);
-        Assert.Equal(nameof(TestCommand.Name), error.Metadata[nameof(ValidationError.PropertyName)]);
+        var field = Assert.Single(Assert.IsType<ValidationFailed>(ErrorOf(result)).Fields);
+        Assert.Equal(nameof(TestCommand.Name), field.PropertyName);
+        Assert.Equal("name is required", field.Message);
     }
 
     [Fact]
@@ -103,11 +101,11 @@ public class ValidationBehaviourTests
             (_, _) => ValueTask.FromResult(Result.Ok()),
             TestContext.Current.CancellationToken);
 
-        // Assert — every validator runs; the behaviour does not stop at the first one that fails
-        Assert.True(result.IsFailed);
-        Assert.All(result.Errors, error => Assert.IsType<ValidationError>(error));
-        Assert.Contains(result.Errors, error => string.Equals(error.Message, "name is required", StringComparison.Ordinal));
-        Assert.Contains(result.Errors, error => string.Equals(error.Message, "name is too short", StringComparison.Ordinal));
+        // Assert — every validator runs, and one error lists every failed field
+        var failed = Assert.IsType<ValidationFailed>(ErrorOf(result));
+        Assert.Equal(
+            [new FieldError(nameof(TestCommand.Name), "name is required"), new FieldError(nameof(TestCommand.Name), "name is too short")],
+            failed.Fields);
     }
 
     [Fact]
@@ -119,11 +117,21 @@ public class ValidationBehaviourTests
         // Act
         var result = await behaviour.Handle(
             new TestQuery(0),
-            (_, _) => ValueTask.FromResult(Result.Ok(42)),
+            (_, _) => ValueTask.FromResult<Result<int>>(42),
             TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.True(result.IsFailed);
-        Assert.Equal(nameof(TestQuery.Page), Assert.IsType<ValidationError>(Assert.Single(result.Errors)).PropertyName);
+        var error = result switch
+        {
+            int => null,
+            Error failure => failure,
+        };
+        Assert.Equal(nameof(TestQuery.Page), Assert.Single(Assert.IsType<ValidationFailed>(error).Fields).PropertyName);
     }
+
+    private static Error? ErrorOf(Result result) => result switch
+    {
+        Success => null,
+        Error error => error,
+    };
 }
