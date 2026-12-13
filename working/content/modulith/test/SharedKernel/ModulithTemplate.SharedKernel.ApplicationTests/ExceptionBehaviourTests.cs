@@ -1,5 +1,3 @@
-using FluentResults;
-
 using Mediator;
 
 using Microsoft.Extensions.Logging;
@@ -8,6 +6,7 @@ using Microsoft.Extensions.Logging.Testing;
 
 using ModulithTemplate.SharedKernel.Application.Behaviours;
 using ModulithTemplate.SharedKernel.Application.Errors;
+using ModulithTemplate.SharedKernel.Application.Results;
 using ModulithTemplate.SharedKernel.Domain.Exceptions;
 
 namespace ModulithTemplate.SharedKernel.ApplicationTests;
@@ -22,7 +21,7 @@ public class ExceptionBehaviourTests
     public sealed record TestCommand : ICommand<Result>;
 
     [Fact]
-    public async Task Handle_when_the_handler_throws_returns_a_failed_result_carrying_the_exception()
+    public async Task Handle_when_the_handler_throws_returns_an_unexpected_error_carrying_the_exception()
     {
         // Arrange
         var behaviour = new ExceptionBehaviour<TestQuery, Result<int>>(NullLogger<ExceptionBehaviour<TestQuery, Result<int>>>.Instance);
@@ -32,22 +31,26 @@ public class ExceptionBehaviourTests
         var result = await behaviour.Handle(new TestQuery(), (_, _) => throw boom, TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.True(result.IsFailed);
-        var error = Assert.Single(result.Errors);
-        Assert.Same(boom, Assert.IsType<ExceptionalError>(error).Exception);
+        var error = result switch
+        {
+            int => null,
+            Error failure => failure,
+        };
+        Assert.Same(boom, Assert.IsType<UnexpectedError>(error).Exception);
     }
 
     [Fact]
-    public async Task Handle_when_the_handler_throws_returns_a_failed_result_for_a_non_generic_result_response()
+    public async Task Handle_when_the_handler_throws_returns_an_unexpected_error_for_a_non_generic_result_response()
     {
         // Arrange
         var behaviour = new ExceptionBehaviour<TestCommand, Result>(NullLogger<ExceptionBehaviour<TestCommand, Result>>.Instance);
+        var boom = new InvalidOperationException("boom");
 
         // Act
-        var result = await behaviour.Handle(new TestCommand(), (_, _) => throw new InvalidOperationException("boom"), TestContext.Current.CancellationToken);
+        var result = await behaviour.Handle(new TestCommand(), (_, _) => throw boom, TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.True(result.IsFailed);
+        Assert.Same(boom, Assert.IsType<UnexpectedError>(ErrorOf(result)).Exception);
     }
 
     [Fact]
@@ -62,11 +65,23 @@ public class ExceptionBehaviourTests
         var result = await behaviour.Handle(new TestCommand(), (_, _) => throw violation, TestContext.Current.CancellationToken);
 
         // Assert
-        var error = Assert.IsType<BusinessError>(Assert.Single(result.Errors));
+        var error = Assert.IsType<BusinessError>(ErrorOf(result));
         Assert.Equal("Orders:NameAlreadyTaken", error.Code);
         Assert.Equal("The name 'Widget' is already taken.", error.Message);
         Assert.Equal("Widget", error.Parameters["Name"]);
-        Assert.Equal("Orders:NameAlreadyTaken", error.Metadata[nameof(BusinessError.Code)]);
+    }
+
+    [Fact]
+    public async Task Handle_when_a_business_rule_is_violated_returns_a_business_error_for_a_generic_result_response()
+    {
+        // Arrange
+        var behaviour = new ExceptionBehaviour<TestQuery, Result<int>>(NullLogger<ExceptionBehaviour<TestQuery, Result<int>>>.Instance);
+
+        // Act
+        var result = await behaviour.Handle(new TestQuery(), (_, _) => throw new BusinessException("Orders:Refused", "Refused."), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(result is BusinessError { Code: "Orders:Refused" });
     }
 
     [Fact]
@@ -94,8 +109,21 @@ public class ExceptionBehaviourTests
         var result = await behaviour.Handle(new TestCommand(), (_, _) => throw new ConcurrencyException(), TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.IsType<ConcurrencyError>(Assert.Single(result.Errors));
+        Assert.IsType<ConcurrencyError>(ErrorOf(result));
         Assert.Empty(logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public async Task Handle_when_a_change_was_made_from_a_stale_copy_returns_a_concurrency_error_for_a_generic_result_response()
+    {
+        // Arrange
+        var behaviour = new ExceptionBehaviour<TestQuery, Result<int>>(NullLogger<ExceptionBehaviour<TestQuery, Result<int>>>.Instance);
+
+        // Act
+        var result = await behaviour.Handle(new TestQuery(), (_, _) => throw new ConcurrencyException(), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(result is ConcurrencyError);
     }
 
     [Fact]
@@ -129,16 +157,34 @@ public class ExceptionBehaviourTests
     }
 
     [Fact]
-    public async Task Handle_when_the_handler_succeeds_passes_the_result_through_untouched()
+    public async Task Handle_when_the_handler_succeeds_passes_the_value_through()
     {
         // Arrange
         var behaviour = new ExceptionBehaviour<TestQuery, Result<int>>(NullLogger<ExceptionBehaviour<TestQuery, Result<int>>>.Instance);
-        var expected = Result.Ok(42);
 
         // Act
-        var result = await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(expected), TestContext.Current.CancellationToken);
+        var result = await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(42), TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Same(expected, result);
+        Assert.True(result is 42);
     }
+
+    [Fact]
+    public async Task Handle_when_a_command_handler_succeeds_passes_the_success_through()
+    {
+        // Arrange
+        var behaviour = new ExceptionBehaviour<TestCommand, Result>(NullLogger<ExceptionBehaviour<TestCommand, Result>>.Instance);
+
+        // Act
+        var result = await behaviour.Handle(new TestCommand(), (_, _) => ValueTask.FromResult(Result.Ok()), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(result is Success);
+    }
+
+    private static Error? ErrorOf(Result result) => result switch
+    {
+        Success => null,
+        Error error => error,
+    };
 }

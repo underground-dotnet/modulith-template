@@ -1,7 +1,5 @@
 using System.Diagnostics;
 
-using FluentResults;
-
 using Mediator;
 
 using Microsoft.Extensions.Logging;
@@ -9,6 +7,7 @@ using Microsoft.Extensions.Logging.Testing;
 
 using ModulithTemplate.SharedKernel.Application.Behaviours;
 using ModulithTemplate.SharedKernel.Application.Errors;
+using ModulithTemplate.SharedKernel.Application.Results;
 using ModulithTemplate.SharedKernel.Domain.Exceptions;
 
 namespace ModulithTemplate.SharedKernel.ApplicationTests;
@@ -18,6 +17,12 @@ public class LoggingBehaviourTests
 {
     /// <summary>Stand-in message type; the behaviour never inspects the message itself.</summary>
     public sealed record TestQuery : IQuery<Result<int>>;
+
+    /// <summary>Stand-in message type for the non-generic <see cref="Result"/> case.</summary>
+    public sealed record TestCommand : ICommand<Result>;
+
+    /// <summary>A feature-specific error, as a generated project would derive one.</summary>
+    private sealed record TestError(string Message) : Error(Message);
 
     /// <summary>
     /// Subscribes to the behaviour's activity source and collects every span it completes.
@@ -49,7 +54,7 @@ public class LoggingBehaviourTests
         var behaviour = new LoggingBehaviour<TestQuery, Result<int>>(logger);
 
         // Act
-        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(Result.Ok(1)), TestContext.Current.CancellationToken);
+        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(1), TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Contains(logger.Collector.GetSnapshot(), record => record.Level == LogLevel.Information);
@@ -64,7 +69,7 @@ public class LoggingBehaviourTests
         var behaviour = new LoggingBehaviour<TestQuery, Result<int>>(logger);
 
         // Act
-        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(Result.Fail<int>("nope")), TestContext.Current.CancellationToken);
+        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(new TestError("nope")), TestContext.Current.CancellationToken);
 
         // Assert
         var warning = Assert.Single(logger.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
@@ -80,7 +85,7 @@ public class LoggingBehaviourTests
         var error = new BusinessError(new BusinessException("Orders:Refused", "Refused."));
 
         // Act
-        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(Result.Fail<int>(error)), TestContext.Current.CancellationToken);
+        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(error), TestContext.Current.CancellationToken);
 
         // Assert
         var warning = Assert.Single(logger.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
@@ -93,13 +98,57 @@ public class LoggingBehaviourTests
         // Arrange
         var logger = new FakeLogger<LoggingBehaviour<TestQuery, Result<int>>>();
         var behaviour = new LoggingBehaviour<TestQuery, Result<int>>(logger);
-        var expected = Result.Ok(7);
 
         // Act
-        var result = await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(expected), TestContext.Current.CancellationToken);
+        var result = await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(7), TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Same(expected, result);
+        Assert.True(result is 7);
+    }
+
+    [Fact]
+    public async Task Handle_when_a_command_returns_a_failed_result_logs_the_outcome_at_warning()
+    {
+        // Arrange
+        var logger = new FakeLogger<LoggingBehaviour<TestCommand, Result>>();
+        var behaviour = new LoggingBehaviour<TestCommand, Result>(logger);
+
+        // Act
+        await behaviour.Handle(new TestCommand(), (_, _) => ValueTask.FromResult<Result>(new ConcurrencyError()), TestContext.Current.CancellationToken);
+
+        // Assert
+        var warning = Assert.Single(logger.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
+        Assert.Contains("This changed elsewhere.", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Handle_when_a_command_succeeds_logs_no_warning()
+    {
+        // Arrange
+        var logger = new FakeLogger<LoggingBehaviour<TestCommand, Result>>();
+        var behaviour = new LoggingBehaviour<TestCommand, Result>(logger);
+
+        // Act
+        await behaviour.Handle(new TestCommand(), (_, _) => ValueTask.FromResult(Result.Ok()), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(logger.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_when_validation_failed_logs_every_field()
+    {
+        // Arrange
+        var logger = new FakeLogger<LoggingBehaviour<TestCommand, Result>>();
+        var behaviour = new LoggingBehaviour<TestCommand, Result>(logger);
+        var error = new ValidationFailed([new FieldError("Name", "name is required"), new FieldError("Amount", "amount is too large")]);
+
+        // Act
+        await behaviour.Handle(new TestCommand(), (_, _) => ValueTask.FromResult<Result>(error), TestContext.Current.CancellationToken);
+
+        // Assert
+        var warning = Assert.Single(logger.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
+        Assert.Contains("Name: name is required; Amount: amount is too large", warning.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,7 +160,7 @@ public class LoggingBehaviourTests
         var behaviour = new LoggingBehaviour<TestQuery, Result<int>>(new FakeLogger<LoggingBehaviour<TestQuery, Result<int>>>());
 
         // Act
-        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(Result.Ok(1)), TestContext.Current.CancellationToken);
+        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(1), TestContext.Current.CancellationToken);
 
         // Assert
         var span = Assert.Single(recorded);
@@ -129,7 +178,7 @@ public class LoggingBehaviourTests
         var behaviour = new LoggingBehaviour<TestQuery, Result<int>>(new FakeLogger<LoggingBehaviour<TestQuery, Result<int>>>());
 
         // Act
-        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult(Result.Fail<int>("nope")), TestContext.Current.CancellationToken);
+        await behaviour.Handle(new TestQuery(), (_, _) => ValueTask.FromResult<Result<int>>(new TestError("nope")), TestContext.Current.CancellationToken);
 
         // Assert
         var span = Assert.Single(recorded);

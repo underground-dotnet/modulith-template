@@ -1,9 +1,8 @@
-using FluentResults;
-
 using Mediator;
 
 using ModulithTemplate.Features.Payments.Domain;
 using ModulithTemplate.Features.Payments.Domain.Entities;
+using ModulithTemplate.SharedKernel.Application.Results;
 
 namespace ModulithTemplate.Features.Payments.Application.Commands.RecordPayment;
 

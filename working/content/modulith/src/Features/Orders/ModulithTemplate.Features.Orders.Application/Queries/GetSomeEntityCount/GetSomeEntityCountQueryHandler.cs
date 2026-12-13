@@ -1,6 +1,6 @@
-using FluentResults;
-
 using Mediator;
+
+using ModulithTemplate.SharedKernel.Application.Results;
 
 namespace ModulithTemplate.Features.Orders.Application.Queries.GetSomeEntityCount;
 
@@ -13,6 +13,6 @@ public sealed class GetSomeEntityCountQueryHandler(IOrdersQueries queries)
     public async ValueTask<Result<int>> Handle(GetSomeEntityCountQuery query, CancellationToken cancellationToken)
     {
         var count = await queries.CountSomeEntitiesAsync(cancellationToken);
-        return Result.Ok(count);
+        return count;
     }
 }

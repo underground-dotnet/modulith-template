@@ -25,7 +25,7 @@ public class ContractIsolationTests
     private static readonly string[] NonConsumingLayers =
         [.. FeatureInternalLayers.Except(ConsumingLayers, StringComparer.Ordinal)];
 
-    // SharedKernel.Application carries the mediator pipeline behaviours, so FluentResults, FluentValidation,
+    // SharedKernel.Application carries the mediator pipeline behaviours and the Result types, so FluentValidation
     // and Microsoft.Extensions.Logging.Abstractions arrive in Contracts projects transitively — an accepted cost.
     // Matching no types passes: a freshly scaffolded Contracts project is empty, and the guard below
     // already fails if no Contracts assembly exists at all.

@@ -104,9 +104,12 @@ Here the page renders `<ChangeOrderDetails OrderId="@OrderId" />` with the id fr
 
     protected override async Task OnInitializedAsync()
     {
-        var result = await Mediator.Send(new GetOrderDetailsQuery(OrderId));
-        if (result.IsSuccess) { _model = OrderDetailsFormModel.From(result.Value); }
-        else { _error = "The order could not be loaded."; }
+        _model = await Mediator.Send(new GetOrderDetailsQuery(OrderId)) switch
+        {
+            OrderDetailsDto details => OrderDetailsFormModel.From(details),
+            Error => null,
+        };
+        if (_model is null) { _error = "The order could not be loaded."; }
     }
 
     private async Task SaveAsync(OrderDetailsFormModel model)
@@ -115,13 +118,13 @@ Here the page renders `<ChangeOrderDetails OrderId="@OrderId" />` with the id fr
         _error = null;
         try
         {
-            var result = await Mediator.Send(model.ToChangeOrderDetailsCommand(OrderId));
-            if (result.IsSuccess) { Navigation.NavigateTo($"/orders/{OrderId}"); }
-            else
+            _error = await Mediator.Send(model.ToChangeOrderDetailsCommand(OrderId)) switch
             {
-                _error = result.Errors.OfType<BusinessError>().FirstOrDefault()?.Message
-                    ?? "The order could not be saved.";
-            }
+                Success => null,
+                BusinessError business => business.Message,
+                Error => "The order could not be saved.",
+            };
+            if (_error is null) { Navigation.NavigateTo($"/orders/{OrderId}"); }
         }
         finally { _saving = false; }
     }
@@ -131,7 +134,7 @@ Here the page renders `<ChangeOrderDetails OrderId="@OrderId" />` with the id fr
 - **Success:** navigate away, or replace the model with a fresh one to clear the form.
 - **Failure:** one form-level message. The model stays as it was, so the user's input survives.
   Show a `BusinessError`'s message, which is written for the user; any other error gets fixed text,
-  because an `ExceptionalError`'s message can leak SQL or internals.
+  because an `UnexpectedError`'s message can leak SQL or internals.
 
 **In a list, a row is never the consumer.** A row that shows a form for inline editing raises an
 `EventCallback` with the item's id and the model; the component that owns the list sends the command
@@ -144,8 +147,8 @@ Two bUnit test classes in `<Feature>.WebTests`, with NSubstitute for `IScopedMed
 
 - **Form:** invalid input shows the field's message and does not invoke `OnValidSubmit`; valid input
   invokes it with the model.
-- **Consumer:** it sends the command built from the model; on success it resets or navigates; on a
-  failed `Result` it shows the message and keeps the input.
+- **Consumer:** it sends the command built from the model; on success it resets or navigates; on an
+  `Error` result it shows the message and keeps the input.
 
 Test the copied limits on the entity, in `<Feature>.DomainTests`, not rule by rule through the form.
 

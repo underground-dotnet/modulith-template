@@ -1,12 +1,12 @@
-using FluentResults;
-
 using Mediator;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
+using ModulithTemplate.SharedKernel.Application.Errors;
 using ModulithTemplate.SharedKernel.Application.Events;
+using ModulithTemplate.SharedKernel.Application.Results;
 using ModulithTemplate.SharedKernel.Outbox.Data;
 using ModulithTemplate.SharedKernel.Outbox.Events;
 
@@ -97,12 +97,15 @@ public abstract class IntegrationEventInboxHandler<TEvent, TContext>(
 
         // Thrown rather than returned, so the library rolls the Command back to its savepoint and
         // retries the row with backoff; a refusal is not a reason to drop the event.
-        if (result.IsFailed)
+        if (((IFailable)result).Error is { } error)
         {
             throw new InvalidOperationException(
-                $"{command.GetType().Name} failed for {typeof(TEvent).Name} {message.Event.EventId}: "
-                    + string.Join("; ", result.Errors.Select(error => error.Message)),
-                result.Errors.OfType<ExceptionalError>().FirstOrDefault()?.Exception);
+                $"{command.GetType().Name} failed for {typeof(TEvent).Name} {message.Event.EventId}: {DescribeError(error)}",
+                (error as UnexpectedError)?.Exception);
         }
     }
+
+    private static string DescribeError(Error error) => error is ValidationFailed validation
+        ? $"{error.Message} {validation.DescribeFields()}"
+        : error.Message;
 }

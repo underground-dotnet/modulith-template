@@ -1,17 +1,13 @@
-using FluentResults;
-
 using ModulithTemplate.SharedKernel.Domain.Exceptions;
 
 namespace ModulithTemplate.SharedKernel.Application.Errors;
 
-/// <summary>
-/// A business rule violation carried on a failed <see cref="Result"/>; its message is safe to show.
-/// </summary>
+/// <summary>A business rule violation; its message is safe to show.</summary>
 /// <remarks>
 /// Produced by the exception behaviour from a <see cref="BusinessException"/>. Unlike an
-/// <see cref="ExceptionalError"/>, whose message may leak internals, this one is meant for the user.
+/// <see cref="UnexpectedError"/>, whose message may leak internals, this one is meant for the user.
 /// </remarks>
-public sealed class BusinessError : Error
+public sealed record BusinessError : Error
 {
     /// <summary>Creates an error from the exception that raised it.</summary>
     /// <param name="exception">The violation.</param>
@@ -20,11 +16,6 @@ public sealed class BusinessError : Error
     {
         Code = exception.Code;
         Parameters = new Dictionary<string, object?>(exception.Parameters, StringComparer.Ordinal);
-        Metadata[nameof(Code)] = Code;
-        foreach (var (name, value) in Parameters)
-        {
-            Metadata[name] = value!;
-        }
     }
 
     /// <summary>The stable key a translation is looked up by.</summary>

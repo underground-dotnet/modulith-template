@@ -36,9 +36,11 @@ rules, so a failure there names the rule you broke.
 
 These fail silently or far from the cause:
 
-- Handlers must be `public` (the mediator's generated code in the host references them; `internal`
-  fails with `CS0122`) and must return `Result` / `Result<T>`, or the exception and validation
-  behaviours skip them.
+- Handlers must be `public`: the mediator's generated code in the host references them, and
+  `internal` fails with `CS0122`.
+- Branch on a `Result` / `Result<T>` with a `switch` expression ending in an `Error` arm, never an
+  `if`/`is` chain or `switch` statement: only the expression makes the compiler check that success
+  and failure are both handled (skill: `adding-a-command-or-query`).
 - Never `@inject IMediator` in a Blazor component for database work: it shares one long-lived
   `DbContext` across the user's circuit. Inject `IScopedMediator`.
 - Interactivity is global with prerendering off (`App.razor`). Don't add `@rendermode`, and don't

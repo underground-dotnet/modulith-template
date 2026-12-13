@@ -1,12 +1,11 @@
 using System.Diagnostics;
 
-using FluentResults;
-
 using Mediator;
 
 using Microsoft.Extensions.Logging;
 
 using ModulithTemplate.SharedKernel.Application.Errors;
+using ModulithTemplate.SharedKernel.Application.Results;
 
 namespace ModulithTemplate.SharedKernel.Application.Behaviours;
 
@@ -56,9 +55,9 @@ public sealed class LoggingBehaviour<TMessage, TResponse>(
         var response = await next(message, cancellationToken);
         var elapsedMilliseconds = (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
 
-        if (response is IResultBase { IsFailed: true } failed)
+        if (response is IFailable { Error: { } error })
         {
-            var errors = string.Join("; ", failed.Errors.Select(FormatErrorForLog));
+            var errors = FormatErrorForLog(error);
             BehaviourLog.LogFailed(logger, messageType, elapsedMilliseconds, errors);
             activity?.SetStatus(ActivityStatusCode.Error, errors);
         }
@@ -72,6 +71,10 @@ public sealed class LoggingBehaviour<TMessage, TResponse>(
     }
 
     // A business error's code is what a translation, and a search of the logs, keys on.
-    private static string FormatErrorForLog(IError error) =>
-        error is BusinessError business ? $"{business.Code}: {business.Message}" : error.Message;
+    private static string FormatErrorForLog(Error error) => error switch
+    {
+        BusinessError business => $"{business.Code}: {business.Message}",
+        ValidationFailed validation => validation.DescribeFields(),
+        _ => error.Message,
+    };
 }

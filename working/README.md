@@ -23,7 +23,7 @@ A scaffolded feature is added to the `.slnx` but not yet wired into the host. Re
   `Payments` is a second, minimal slice with its own entity and schema.
 - EF Core on Npgsql with snake_case naming and a per-feature migrations history table.
 - [Mediator](https://github.com/martinothamar/Mediator) with logging, exception, and validation
-  pipeline behaviours; FluentResults for handler outcomes and FluentValidation for input.
+  pipeline behaviours; a union-based `Result` for handler outcomes and FluentValidation for input.
 - Cross-feature communication that keeps the slices isolated: a read-only per-feature module API,
   published through a `Contracts` project that is the only part of a feature its neighbours may
   reference, with architecture tests enforcing it. Integration Events are recorded in a shared
