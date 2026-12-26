@@ -96,7 +96,7 @@ worked example of the steps above.
 
 ## Observability
 
-`src/ModulithTemplate.ServiceDefaults/` is a near-verbatim copy of .NET Aspire's ServiceDefaults project. `builder.AddServiceDefaults()` in `Program.cs` turns on OpenTelemetry tracing, metrics and logging, instrumenting ASP.NET Core, `HttpClient`, the .NET runtime and Npgsql — so a database query shows up as a child span of the request that issued it.
+`src/ModulithTemplate.ServiceDefaults/` is a near-verbatim copy of .NET Aspire's ServiceDefaults project. `builder.AddServiceDefaults()` in `Program.cs` turns on OpenTelemetry tracing, metrics and logging, instrumenting ASP.NET Core, `HttpClient`, the .NET runtime and Npgsql — so a database query shows up as a child span of the request that issued it, and connection pool usage and command durations are recorded as metrics.
 
 **Nothing is exported unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.** With the variable unset, which is the default, telemetry is collected and then discarded. To actually see it, point the app at an OTLP collector:
 
@@ -109,6 +109,6 @@ Any OTLP collector works. The standalone [.NET Aspire dashboard](https://learn.m
 
 ### Health checks
 
-`app.MapDefaultEndpoints()` maps `/health` (every check must pass) and `/alive` (only checks tagged `live`).
+`app.MapDefaultEndpoints()` maps `/health` (every check must pass) and `/alive` (only checks tagged `live`). `/health` includes a `database` check that Postgres accepts a connection; `/alive` leaves it out, so a database outage doesn't get the app restarted.
 
 Both are mapped **in the Development environment only**, because they are unauthenticated — so a production deployment has no health endpoint until you add one. To expose them, put authentication in front and relax the `IsDevelopment()` guard in `src/ModulithTemplate.ServiceDefaults/Extensions.cs`.

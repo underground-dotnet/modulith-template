@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -90,6 +91,30 @@ public class ServiceDefaultsTests
         Assert.NotNull(activity);
     }
 
+    /// <remarks>
+    /// Silent like the activity sources above. The SDK enables only instruments whose meter it
+    /// subscribes to, and only once a reader is attached, as the OTLP exporter does in a real run.
+    /// </remarks>
+    [Fact]
+    public async Task ConfigureOpenTelemetry_subscribes_to_the_npgsql_meter()
+    {
+        // Arrange
+        var builder = CreateBuilder(Environments.Development);
+        builder.AddServiceDefaults();
+        builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddReader(new IdleMetricReader()));
+        await using var app = builder.Build();
+
+        // Resolving the provider is what attaches the SDK's listeners.
+        Assert.NotNull(app.Services.GetService<MeterProvider>());
+        using var meter = new Meter("Npgsql");
+
+        // Act
+        var counter = meter.CreateCounter<int>("probe");
+
+        // Assert
+        Assert.True(counter.Enabled);
+    }
+
     [Fact]
     public async Task MapDefaultEndpoints_in_development_maps_health_and_alive()
     {
@@ -123,4 +148,7 @@ public class ServiceDefaultsTests
         Assert.DoesNotContain("/health", routes, StringComparer.Ordinal);
         Assert.DoesNotContain("/alive", routes, StringComparer.Ordinal);
     }
+
+    /// <summary>Makes the SDK listen, and exports nothing.</summary>
+    private sealed class IdleMetricReader : MetricReader;
 }

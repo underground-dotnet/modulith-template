@@ -11,7 +11,8 @@ namespace ModulithTemplate.SharedKernel.Outbox;
 public static class Configuration
 {
     /// <summary>
-    /// Registers the context that owns the shared outbox table's schema and migrations.
+    /// Registers the context that owns the shared outbox table's schema and migrations, and the
+    /// solution's database health check.
     /// </summary>
     /// <remarks>
     /// Deliberately not <c>AddModuleDbContext</c>: that attaches domain event dispatch, and the
@@ -28,6 +29,10 @@ public static class Configuration
     {
         var connectionString = configuration.GetConnectionString("PostgresConnection");
         RequireSharedSchemaOnSearchPath(connectionString);
+
+        // Once for the solution, not per feature: every context shares this connection string, so
+        // another check would only open another connection to the same database.
+        services.AddHealthChecks().AddDbContextCheck<OutboxContext>("database");
 
         return services.AddDbContext<OutboxContext>(options => options
             .UseNpgsql(

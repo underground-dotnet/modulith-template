@@ -1,6 +1,7 @@
 // Copied from `dotnet new aspire-servicedefaults` (Aspire.ProjectTemplates 13.4.6), kept close to
 // upstream so it can be re-based with a small diff. Every deviation is listed here, marked in place:
 //   * `.AddSource("Npgsql")` added, so database calls appear as child spans of their request.
+//   * `.AddMeter("Npgsql")` added, so connection pool and command metrics are exported.
 //   * `.AddSource("ModulithTemplate.*")` added, so every ActivitySource this solution defines is
 //     exported — currently the one LoggingBehaviour starts per mediator message.
 //   * `#pragma warning disable MA0074` and `S3241` around code upstream writes differently.
@@ -67,7 +68,9 @@ public static class Extensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    // Npgsql's own Meter: connection pool usage and command durations.
+                    .AddMeter("Npgsql");
             })
             .WithTracing(tracing =>
             {
