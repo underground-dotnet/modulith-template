@@ -40,6 +40,8 @@ public static class ModuleDbContextExtensions
         services.TryAddScoped<DomainEventDispatcher>();
         services.TryAddScoped<DomainEventDispatchInterceptor<TContext>>();
 
+        // No health check here: AddOutboxDbContext registers the one for the shared database.
+
         // The (sp, options) overload, so the interceptors come from the same scope as the context
         // and share the scope's mediator.
         return services.AddDbContext<TContext>((sp, options) => options

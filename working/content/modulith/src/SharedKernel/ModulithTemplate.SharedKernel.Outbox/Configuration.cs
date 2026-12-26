@@ -30,8 +30,9 @@ public static class Configuration
         var connectionString = configuration.GetConnectionString("PostgresConnection");
         RequireSharedSchemaOnSearchPath(connectionString);
 
-        // Once for the solution, not per feature: every context shares this connection string, so
-        // another check would only open another connection to the same database.
+        // Here rather than in AddModuleDbContext, which runs once per feature: every context shares
+        // this connection string, so one check covers them all. A feature given its own database
+        // needs a check of its own.
         services.AddHealthChecks().AddDbContextCheck<OutboxContext>("database");
 
         return services.AddDbContext<OutboxContext>(options => options
