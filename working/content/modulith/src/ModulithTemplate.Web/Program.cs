@@ -22,6 +22,10 @@ builder.Services.AddOutboxServices<OutboxContext>(_ => { });
 builder.Services.AddInboxDbContext(builder.Configuration);
 builder.Services.AddInboxServices<InboxContext>(_ => { });
 
+// One check for the solution: every context shares the same connection string. A feature given its
+// own database needs a check of its own.
+builder.Services.AddHealthChecks().AddDbContextCheck<OutboxContext>("database");
+
 builder.ConfigureOrdersFeature();
 builder.ConfigurePaymentsFeature();
 
